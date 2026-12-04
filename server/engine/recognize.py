@@ -15,7 +15,7 @@ from .theory import Vocabulary
 
 BASS_WEIGHT = 0.25  # how much a matching bass note supports a chord root
 SHARPNESS = 25.0  # softmax temperature for emission probabilities
-STAY_PROB = 0.72  # per-beat probability of keeping the chord (~3.5 beats on average)
+MEAN_CHORD_SECONDS = 2.5  # typical time between chord changes, used for the HMM self-loop
 SILENCE_DB = -45.0  # below this the beat is "no chord"
 
 
@@ -48,12 +48,15 @@ def _bass_support(pcs: list[int], b: np.ndarray) -> np.ndarray:
     return np.maximum(b[root], 0.6 * b[others].max(axis=0))
 
 
-def decode(vocab: Vocabulary, scores: np.ndarray) -> BeatChords:
+def decode(vocab: Vocabulary, scores: np.ndarray, beat_seconds: float = 0.6) -> BeatChords:
     z = SHARPNESS * (scores - scores.max(axis=0, keepdims=True))
     prob = np.exp(z)
     prob /= prob.sum(axis=0, keepdims=True)
 
-    transition = librosa.sequence.transition_loop(vocab.n_states, STAY_PROB)
+    # Expected chord length is set in seconds, so fast (or double-tracked) tempos
+    # do not make the chart jumpier: P(stay) = 1 - beat / mean chord length.
+    stay = float(np.clip(1.0 - beat_seconds / MEAN_CHORD_SECONDS, 0.6, 0.92))
+    transition = librosa.sequence.transition_loop(vocab.n_states, stay)
     states = librosa.sequence.viterbi(prob, transition)
     confidence = prob[states, np.arange(prob.shape[1])]
     return BeatChords(states=np.asarray(states), confidence=np.asarray(confidence))

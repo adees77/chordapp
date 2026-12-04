@@ -104,18 +104,22 @@ Synthetic test set (10 songs, `python -m engine.evaluate`):
 
 | metric | mean |
 |---|---|
-| root | 0.964 |
-| majmin (Easy) | 0.960 |
-| sevenths (Medium) | 0.960 |
-| segmentation | 0.951 |
+| root | 0.976 |
+| majmin (Easy) | 0.975 |
+| sevenths (Medium) | 0.969 |
+| segmentation | 0.975 |
 
 Lessons so far:
 - **Overtones matter.** Plain binary templates turned every triad into a maj7 (3rd harmonic of the
   third). Templates that include the harmonic series raised sevenths accuracy from 0.36 to 0.96.
 - **Tuning units.** `librosa.estimate_tuning` is in semitones; the 36-bin CQT expects thirds of a semitone.
+- **Chroma compression.** log1p(100x) looked fine on synthetic audio but flattened a real recording
+  (vocals and noise lifted to the level of chord tones). Square root is better on both.
+- **Chord length in seconds.** The HMM self-loop is derived from the beat length, so double-tempo
+  beat tracking does not make the chart jumpier.
 - **Relative keys** (C / Am) need a tie-break by where the music rests (tonic duration, first/last chord).
 
 Known weak spots:
-- Slash chords with a strong bass third (D/F#) can flip to the bass root (F#m): the bass overtones
-  leak into the treble chroma. Planned fix: subtract predicted bass harmonics from the treble chroma.
+- Modal music (e.g. Caucasian/Middle-Eastern "Hijaz": A – B♭ – Gm) is reported as A major, the closest
+  of our 24 keys. Chords are fine; the key label and roman numerals will look odd. Planned: modal keys.
 - Synthetic audio is easier than real mixes. **Real-song evaluation (section 5) is the next gate.**

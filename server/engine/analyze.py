@@ -16,7 +16,8 @@ VOCAB = build_vocabulary()
 
 def _recognise(feat, beats: np.ndarray) -> tuple[list[pp.Segment], np.ndarray]:
     times, treble, bass, energy = sync_to_beats(feat, beats)
-    beat_chords = decode(VOCAB, chord_scores(VOCAB, treble, bass, energy))
+    beat_seconds = float(np.median(np.diff(beats))) if len(beats) > 1 else 0.6
+    beat_chords = decode(VOCAB, chord_scores(VOCAB, treble, bass, energy), beat_seconds)
     labels: list[ChordLabel | None] = [
         None if s == VOCAB.no_chord else VOCAB.chords[s] for s in beat_chords.states
     ]

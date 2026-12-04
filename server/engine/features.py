@@ -54,8 +54,10 @@ def compute_features(y: np.ndarray) -> Features:
 
 
 def _normalise(chroma: np.ndarray) -> np.ndarray:
-    # Log compression keeps quiet chord tones visible next to a loud melody note.
-    c = np.log1p(100.0 * chroma)
+    # Square-root compression keeps quiet chord tones visible next to a loud melody
+    # note. Stronger (log) compression also lifts vocal and noise energy and made
+    # real recordings look flat; sqrt was best on both synthetic and real songs.
+    c = np.sqrt(chroma)
     peak = c.max(axis=0, keepdims=True)
     return c / np.maximum(peak, 1e-9)
 
