@@ -28,3 +28,8 @@ cd app
 npm test
 npm run typecheck
 ```
+
+### Web preview tip
+Some embedded browsers cannot play the YouTube player. Open a song with `?clock=1`
+(for example `http://localhost:8090/song/wonderwall?clock=1`) to drive the chart with a
+simulated clock instead (dev builds only).

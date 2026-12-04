@@ -23,7 +23,7 @@ class BeatGrid:
 
 def track_beats(path: str, y: np.ndarray, sr: int) -> BeatGrid:
     try:
-        return _beat_this(path)
+        return _beat_this(y, sr)
     except ImportError:
         return _librosa(y, sr)
 
@@ -31,13 +31,14 @@ def track_beats(path: str, y: np.ndarray, sr: int) -> BeatGrid:
 _F2B = None
 
 
-def _beat_this(path: str) -> BeatGrid:
+def _beat_this(y: np.ndarray, sr: int) -> BeatGrid:
     global _F2B
-    from beat_this.inference import File2Beats  # noqa: PLC0415  (optional dependency)
+    from beat_this.inference import Audio2Beats  # noqa: PLC0415  (optional dependency)
 
     if _F2B is None:
-        _F2B = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)
-    beats, downbeats = _F2B(path)
+        _F2B = Audio2Beats(checkpoint_path="final0", device="cpu", dbn=False)
+    # Pass the decoded signal: Beat This! cannot read compressed formats like m4a.
+    beats, downbeats = _F2B(y.astype(np.float32), sr)
     beats = np.asarray(beats, dtype=float)
     downbeats = np.asarray(downbeats, dtype=float)
     return BeatGrid(beats, downbeats, _bpm(beats), _beats_per_bar(beats, downbeats), "beat_this")
