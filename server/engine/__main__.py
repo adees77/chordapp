@@ -11,9 +11,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Extract chords from an audio file.")
     parser.add_argument("audio")
     parser.add_argument("--json", help="write the full analysis to this file")
+    parser.add_argument("--backend", default="auto", choices=["auto", "native", "crema"])
     args = parser.parse_args()
 
-    result = analyze_file(args.audio)
+    result = analyze_file(args.audio, backend=args.backend)
     if args.json:
         with open(args.json, "w") as f:
             json.dump(result, f, indent=2)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
 
 import librosa
@@ -23,8 +24,10 @@ class Features:
 
 
 def load_audio(path: str) -> np.ndarray:
-    y, _ = librosa.load(path, sr=SR, mono=True)
-    return y
+    """Decode any format ffmpeg understands (m4a, mp3, webm, wav…) to mono float32 at SR."""
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"]
+    raw = subprocess.run(cmd, check=True, capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
 
 
 def compute_features(y: np.ndarray) -> Features:

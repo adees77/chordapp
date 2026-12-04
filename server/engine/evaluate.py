@@ -45,20 +45,22 @@ def score(ref: list[tuple[float, float, str]], analysis: dict) -> dict[str, floa
     return {m: float(scores[m]) for m in METRICS}
 
 
-def run(songs: list[Song]) -> list[tuple[Song, dict, dict]]:
+def run(songs: list[Song], backend: str = "native") -> list[tuple[Song, dict, dict]]:
     out = []
     with tempfile.TemporaryDirectory() as tmp:
         for song in songs:
             path = os.path.join(tmp, f"{song.name}.wav")
             ref = write(song, path)
-            analysis = analyze_file(path)
+            analysis = analyze_file(path, backend=backend)
             out.append((song, analysis, score(ref, analysis)))
     return out
 
 
 def main() -> None:
-    needle = sys.argv[1] if len(sys.argv) > 1 else ""
-    results = run([s for s in TEST_SONGS if needle in s.name])
+    args = [a for a in sys.argv[1:] if not a.startswith("--backend=")]
+    backend = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--backend=")), "native")
+    needle = args[0] if args else ""
+    results = run([s for s in TEST_SONGS if needle in s.name], backend)
     print(f"{'song':<20}" + "".join(f"{m:>10}" for m in METRICS) + "   key      loop")
     for song, analysis, sc in results:
         key = analysis["key"]

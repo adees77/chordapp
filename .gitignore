@@ -9,6 +9,6 @@ web-build/
 !.env.example
 __pycache__/
 *.pyc
-.venv/
+.venv*/
 ios/
 android/

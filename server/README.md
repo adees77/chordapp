@@ -7,7 +7,12 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -r requirements-beats.txt   # optional, better beat tracking
 
-.venv/bin/python -m engine song.mp3 --json out.json   # analyse a file
+# Primary chord model (CREMA) in its own env, see requirements-crema.txt
+.venv/bin/pip install uv && .venv/bin/uv venv --python 3.10 .venv-crema
+.venv/bin/uv pip install --python .venv-crema/bin/python -r requirements-crema.txt
+
+.venv/bin/python -m engine song.mp3 --json out.json   # analyse a file (CREMA if installed, else native)
+.venv/bin/python -m engine.realtest AUDIO_DIR --download --backend=crema   # real songs vs reference charts
 .venv/bin/python -m engine.evaluate                  # quality report on synthetic songs
 .venv/bin/python -m pytest -q tests                  # quality gates
 ```

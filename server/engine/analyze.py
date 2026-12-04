@@ -4,31 +4,38 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import crema_backend
 from . import postprocess as pp
 from .beats import track_beats
 from .features import compute_features, load_audio, sync_to_beats
 from .recognize import chord_scores, decode
-from .theory import ChordLabel, NOTE_NAMES, build_vocabulary
+from .theory import NOTE_NAMES, build_vocabulary
 
 ENGINE_VERSION = "native-0.1"
 VOCAB = build_vocabulary()
 
 
-def _recognise(feat, beats: np.ndarray) -> tuple[list[pp.Segment], np.ndarray]:
+def _recognise(feat, beats: np.ndarray, crema_events: list[dict] | None) -> tuple[list[pp.Segment], np.ndarray]:
     times, treble, bass, energy = sync_to_beats(feat, beats)
+    if crema_events is not None:
+        labels, confidence = crema_backend.beat_labels(crema_events, times)
+        return pp.to_segments(times, labels, confidence), bass
+
     beat_seconds = float(np.median(np.diff(beats))) if len(beats) > 1 else 0.6
     beat_chords = decode(VOCAB, chord_scores(VOCAB, treble, bass, energy), beat_seconds)
-    labels: list[ChordLabel | None] = [
-        None if s == VOCAB.no_chord else VOCAB.chords[s] for s in beat_chords.states
-    ]
+    labels = [None if s == VOCAB.no_chord else VOCAB.chords[s] for s in beat_chords.states]
     return pp.to_segments(times, labels, beat_chords.confidence), bass
 
 
-def analyze_file(path: str) -> dict:
+def analyze_file(path: str, backend: str = "auto") -> dict:
+    """backend: "native" (our recogniser), "crema" (neural, needs .venv-crema) or "auto"."""
+    use_crema = backend == "crema" or (backend == "auto" and crema_backend.available())
+    crema_events = crema_backend.run(path) if use_crema else None
+
     y = load_audio(path)
     feat = compute_features(y)
     grid = track_beats(path, y, feat.sr)
-    segs, bass = _recognise(feat, grid.beats)
+    segs, bass = _recognise(feat, grid.beats, crema_events)
 
     if grid.backend == "librosa":
         # The fallback tracker often locks onto double tempo on slow songs. Chords that
@@ -37,13 +44,14 @@ def analyze_file(path: str) -> dict:
         if chord_beats and grid.bpm > 110 and np.median(chord_beats) >= 8:
             grid.beats = grid.beats[::2]
             grid.bpm /= 2
-            segs, bass = _recognise(feat, grid.beats)
+            segs, bass = _recognise(feat, grid.beats, crema_events)
         grid.downbeats = pp.downbeats_from_changes(segs, grid.beats, grid.beats_per_bar)
 
     key = pp.estimate_key(segs)
     if key:
         segs = pp.key_cleanup(segs, key)
-    segs = pp.add_slash_bass(segs, bass)
+    if not use_crema:  # CREMA predicts inversions itself
+        segs = pp.add_slash_bass(segs, bass)
     segs = pp.merge_equal(segs)
     loop = pp.detect_loop(segs, grid.downbeats)
 
@@ -57,7 +65,7 @@ def analyze_file(path: str) -> dict:
         "downbeats": [round(float(b), 3) for b in grid.downbeats],
         "chords": [_segment_json(s) for s in segs],
         "loop": loop,
-        "engine": f"{ENGINE_VERSION}+{grid.backend}",
+        "engine": f"{'crema-0.2' if use_crema else ENGINE_VERSION}+{grid.backend}",
     }
 
 

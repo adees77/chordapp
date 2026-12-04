@@ -1,0 +1,12 @@
+# CREMA chord model (ISC licence, weights included). Needs its own Python 3.10 env:
+#   .venv/bin/pip install uv
+#   .venv/bin/uv venv --python 3.10 .venv-crema
+#   .venv/bin/uv pip install --python .venv-crema/bin/python -r requirements-crema.txt
+crema==0.2.0
+tensorflow==2.13.*
+keras==2.13.*
+librosa==0.10.1
+numpy<1.25
+scipy==1.11.4
+scikit-learn<1.4
+setuptools<70

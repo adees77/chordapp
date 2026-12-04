@@ -1,0 +1,78 @@
+{
+  "_note": "Reference chords in SOUNDING pitch at Easy level (triads), from public chord sites; capo already applied. Audio is not stored in the repo. Sources: see docs/CHORD_ENGINE.md section 9.",
+  "perfect": {
+    "title": "Ed Sheeran - Perfect",
+    "query": "Ed Sheeran Perfect official audio",
+    "key": "Ab major",
+    "chords": [
+      "Ab",
+      "Fm",
+      "Db",
+      "Eb"
+    ],
+    "source": "Ultimate Guitar / Fender: G Em C D, capo 1"
+  },
+  "someone": {
+    "title": "Adele - Someone Like You",
+    "query": "Adele Someone Like You official audio",
+    "key": "A major",
+    "chords": [
+      "A",
+      "C#m",
+      "F#m",
+      "D",
+      "E"
+    ],
+    "source": "Ultimate Guitar: G Bm/F# Em C D, capo 2"
+  },
+  "wonderwall": {
+    "title": "Oasis - Wonderwall",
+    "query": "Oasis Wonderwall official audio",
+    "key": "F# minor",
+    "chords": [
+      "F#m",
+      "A",
+      "E",
+      "B",
+      "D"
+    ],
+    "source": "Ultimate Guitar: Em7 G Dsus4 A7sus4 (+ Cadd9 in chorus), capo 2"
+  },
+  "vivalavida": {
+    "title": "Coldplay - Viva La Vida",
+    "query": "Coldplay Viva La Vida official audio",
+    "key": "Ab major",
+    "chords": [
+      "Db",
+      "Eb",
+      "Ab",
+      "Fm"
+    ],
+    "source": "Ultimate Guitar: C D G Em, capo 1 (key Ab)"
+  },
+  "lucid": {
+    "title": "Juice WRLD - Lucid Dreams",
+    "query": "Juice WRLD Lucid Dreams official audio",
+    "key": "F# minor",
+    "chords": [
+      "F#m",
+      "C#m",
+      "A",
+      "Bm",
+      "C#"
+    ],
+    "source": "Hooktheory: i v6 iv vsus4 V in F#m = F#m C#m/A Bm C#sus4 C# (C#m/A also read as A)"
+  },
+  "circles": {
+    "title": "Post Malone - Circles",
+    "query": "Post Malone Circles official audio",
+    "key": "C major",
+    "chords": [
+      "C",
+      "G",
+      "F",
+      "Fm"
+    ],
+    "source": "Hooktheory: I V6 IV iv V11 = C G/B F Fm G11 (chorus C7 G/B F7 G11)"
+  }
+}

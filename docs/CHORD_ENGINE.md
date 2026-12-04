@@ -123,3 +123,34 @@ Known weak spots:
 - Modal music (e.g. Caucasian/Middle-Eastern "Hijaz": A – B♭ – Gm) is reported as A major, the closest
   of our 24 keys. Chords are fine; the key label and roman numerals will look odd. Planned: modal keys.
 - Synthetic audio is easier than real mixes. **Real-song evaluation (section 5) is the next gate.**
+
+## 9. Real songs (December 2026) and the backend decision
+
+Six well-known songs fetched from YouTube for testing only (audio not stored), compared with public
+charts converted to sounding pitch (Ultimate Guitar, Fender, Hooktheory; references in
+`server/tests/real_songs.json`). Metric: share of chord time whose Easy-level chord is in the reference set.
+
+| song | native | CREMA |
+|---|---|---|
+| Ed Sheeran – Perfect | 98 % | 100 % |
+| Adele – Someone Like You | 90 % | 98 % |
+| Oasis – Wonderwall | 96 % | 100 % |
+| Coldplay – Viva La Vida | 95 % | 100 % |
+| Juice WRLD – Lucid Dreams | 54 % | 45 % |
+| Post Malone – Circles | 89 % | 99 % |
+| **mean** | **87 %** | **90 %** |
+
+Both backends report D for much of Lucid Dreams, where sources disagree (Bm vs F#m readings), so the
+reference itself is uncertain. On a bard recording in D minor (Dm – Gm – A – B♭) CREMA was right and the
+native recogniser mislabelled Dm as B♭maj7 (a minor triad is contained in the maj7 chord a third below).
+
+**Decision:** CREMA ([McFee & Bello, ISMIR 2017](https://github.com/bmcfee/crema), ISC licence, weights
+shipped in the package) is the primary chord model; the native recogniser stays as a fallback and for
+environments without TensorFlow. Beats, key, cleanup and loops are shared by both.
+
+Operational notes:
+- CREMA needs an older stack (Python 3.10, TensorFlow/Keras 2.13, librosa 0.10), so it runs in its own
+  virtualenv (`server/requirements-crema.txt`) and is called as a subprocess. Production: one Docker image
+  with both environments.
+- ~20 s of CPU per song plus ~5 s TensorFlow start-up; acceptable with the per-song cache.
+- Downloading from YouTube worked from a residential IP; the server will need proxies (PLAN.md risk 1).
