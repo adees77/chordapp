@@ -92,3 +92,30 @@ The best models today are transformer/conformer chord recognisers (BTC, ChordFor
 | Spoken / rap vocals | HPSS plus chroma median filtering reduce vocal noise; loop detection does the rest |
 | Very dense jazz harmony | "Hard" shows what was found; Easy collapses to triads |
 | Live versions with tempo drift | Beats are tracked frame by frame, so the grid follows the drift |
+
+## 8. Status (v0.1, native recogniser)
+
+Implemented in `server/engine/`: our own Chordino-style recogniser (HPSS → tuning-corrected
+bass/treble chroma → beat-synchronous medians → overtone-aware chord templates → HMM Viterbi),
+plus key estimation with relative-key disambiguation, key-aware cleanup, slash bass and loop detection.
+Chordino itself is compared later on the Linux server, where it can be built from source.
+
+Synthetic test set (10 songs, `python -m engine.evaluate`):
+
+| metric | mean |
+|---|---|
+| root | 0.964 |
+| majmin (Easy) | 0.960 |
+| sevenths (Medium) | 0.960 |
+| segmentation | 0.951 |
+
+Lessons so far:
+- **Overtones matter.** Plain binary templates turned every triad into a maj7 (3rd harmonic of the
+  third). Templates that include the harmonic series raised sevenths accuracy from 0.36 to 0.96.
+- **Tuning units.** `librosa.estimate_tuning` is in semitones; the 36-bin CQT expects thirds of a semitone.
+- **Relative keys** (C / Am) need a tie-break by where the music rests (tonic duration, first/last chord).
+
+Known weak spots:
+- Slash chords with a strong bass third (D/F#) can flip to the bass root (F#m): the bass overtones
+  leak into the treble chroma. Planned fix: subtract predicted bass harmonics from the treble chroma.
+- Synthetic audio is easier than real mixes. **Real-song evaluation (section 5) is the next gate.**

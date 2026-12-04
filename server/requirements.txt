@@ -1,0 +1,6 @@
+numpy
+scipy
+librosa>=1.0
+soundfile
+mir_eval
+pytest

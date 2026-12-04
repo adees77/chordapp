@@ -1,0 +1,3 @@
+# Optional, for production beat tracking (Beat This!, MIT). Needs ~1 GB (PyTorch).
+torch
+beat_this

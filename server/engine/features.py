@@ -1,0 +1,78 @@
+"""Audio loading and chroma features (docs/CHORD_ENGINE.md, section 3)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import librosa
+import numpy as np
+
+SR = 22050
+HOP = 512  # ~23 ms
+
+
+@dataclass
+class Features:
+    sr: int
+    hop: int
+    duration: float
+    tuning: float  # in fractions of a semitone
+    treble: np.ndarray  # (12, n_frames), each frame max-normalised
+    bass: np.ndarray  # (12, n_frames)
+    energy: np.ndarray  # (n_frames,), dB relative to the loudest frame
+
+
+def load_audio(path: str) -> np.ndarray:
+    y, _ = librosa.load(path, sr=SR, mono=True)
+    return y
+
+
+def compute_features(y: np.ndarray) -> Features:
+    # Harmonic/percussive separation removes drums, which matters most for hip-hop beats.
+    harmonic = librosa.effects.harmonic(y, margin=3.0)
+    # Offset from A440 in semitones (-0.5..0.5). The CQT expects it in fractions of
+    # one of its bins, and with 36 bins per octave a bin is a third of a semitone.
+    tuning = float(librosa.estimate_tuning(y=harmonic, sr=SR))
+
+    common = dict(sr=SR, hop_length=HOP, bins_per_octave=36, tuning=tuning * 3, norm=None)
+    treble = librosa.feature.chroma_cqt(y=harmonic, fmin=librosa.note_to_hz("C3"), n_octaves=4, **common)
+    bass = librosa.feature.chroma_cqt(y=harmonic, fmin=librosa.note_to_hz("C1"), n_octaves=2, **common)
+
+    rms = librosa.feature.rms(y=harmonic, hop_length=HOP)[0]
+    n = min(treble.shape[1], bass.shape[1], rms.shape[0])
+    energy = librosa.amplitude_to_db(rms[:n], ref=np.max(rms) + 1e-12)
+
+    return Features(
+        sr=SR,
+        hop=HOP,
+        duration=len(y) / SR,
+        tuning=tuning,
+        treble=_normalise(treble[:, :n]),
+        bass=_normalise(bass[:, :n]),
+        energy=energy,
+    )
+
+
+def _normalise(chroma: np.ndarray) -> np.ndarray:
+    # Log compression keeps quiet chord tones visible next to a loud melody note.
+    c = np.log1p(100.0 * chroma)
+    peak = c.max(axis=0, keepdims=True)
+    return c / np.maximum(peak, 1e-9)
+
+
+def sync_to_beats(feat: Features, beat_times: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Median-aggregate features between consecutive beats.
+
+    Returns (segment_bounds, treble, bass, energy), where segment i spans
+    segment_bounds[i]..segment_bounds[i+1] seconds.
+    """
+    n_frames = feat.treble.shape[1]
+    frames = librosa.time_to_frames(beat_times, sr=feat.sr, hop_length=feat.hop)
+    frames = np.unique(np.clip(frames, 1, n_frames - 1))
+    bounds = np.concatenate([[0], frames, [n_frames]])
+    treble = librosa.util.sync(feat.treble, list(frames), aggregate=np.median)
+    bass = librosa.util.sync(feat.bass, list(frames), aggregate=np.median)
+    energy = librosa.util.sync(feat.energy[np.newaxis, :], list(frames), aggregate=np.median)[0]
+    times = librosa.frames_to_time(bounds, sr=feat.sr, hop_length=feat.hop)
+    times[-1] = feat.duration
+    return times, treble, bass, energy
