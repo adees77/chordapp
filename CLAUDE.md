@@ -75,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (song screen More menu: share chord sheet, open on YouTube, left-handed)
+Last updated: 2026-12-05 (ukulele everywhere, D-shape guitar positions)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -125,18 +125,24 @@ Done:
   meter, capo; bars four to a line, repeats folded "x2"; follows level/key/capo; `src/song/chordSheet.ts`,
   tested), Open on YouTube, Left-handed diagrams (mirrors every chord box; app-wide pref in
   `src/storage/prefs.ts`). Device storage helper `src/storage/stored.ts` backs prefs and the library.
+- Ukulele: Guitar / Ukulele switch (Chords tab header and the More menu; app-wide pref, the song screen
+  follows). Ukulele shapes are searched, not hand-written (`src/music/ukulele.ts`: GCEA re-entrant, all
+  strings ring, stretch ≤ 4 frets, open strings only in first position, cost = low on the neck + few
+  fingers; up to 5 shapes, easiest first then up the neck). Tests pin the shapes players learn first
+  (C 0003, Am 2000, F 2010, G 0232, Em 0432, B♭ 3211 …). Guitar: new D-shape family (root on string 4)
+  plus E-shape m7♭5 / dim7, so most chords have 3-4 positions; four-string shapes sort after full ones.
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
 Not done yet / known gaps:
-- Phone fixes above, the Chords and Saved tabs and the More menu not yet checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
+- Phone fixes above, the Chords and Saved tabs, the More menu and ukulele not yet checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
 - Video is 224x126, below YouTube's 200x200 minimum player size: revisit before store release.
 - Testing from the phone on the Mac's own hotspot needs tunnels: `npx expo start --tunnel` and
   `cloudflared tunnel --url http://localhost:54321` (its URL goes into app/.env, changes each run).
-- Ukulele only in mockups. Share on the web preview does nothing in browsers without navigator.share.
+- Share on the web preview does nothing in browsers without navigator.share.
 - Saved/Recent live only on the device: lost on reinstall, not synced (could move to Supabase later).
-- Other tabs (Listen, Tuner) are placeholders. Chords tab is guitar only (ukulele later);
-  some chords have just 1-2 shapes (m7♭5, dim7, maj9: no E-shape yet). 11, m11, 13, m(maj7) not offered.
+- Other tabs (Listen, Tuner) are placeholders. 11, m11, 13, m(maj7) not offered in the Chords tab
+  (no shapes of their own; on the song screen they borrow a simpler chord's shape).
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
 - Phone testing of pasted links: `app/.env` must use the Mac's LAN IP (not 127.0.0.1);
   it changes when the Mac joins another network.
@@ -152,7 +158,6 @@ Not done yet / known gaps:
    host + residential proxies; then `supabase db push`, app env vars, deploy worker
    (docs/BACKEND.md "Going live"). Then YouTube search + chart preloading.
 3. Then: Tuner (dev build), paywall (RevenueCat).
-   Chords tab: ukulele shapes and more positions per chord.
 
 ## Rule: keep this file current
 

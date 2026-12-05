@@ -3,7 +3,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
-import { type Chord, type ChordEvent, type Key, type Voicing, formatChord, guitarVoicings } from '@/music';
+import { type Chord, type ChordEvent, type Key, type Voicing, formatChord, voicingsFor } from '@/music';
+import { usePrefs } from '@/storage/prefs';
 import { stripIndexAt, stripItems, stripPosition } from '@/song/strip';
 import { colors, fonts, radius } from '@/theme';
 
@@ -193,7 +194,8 @@ interface CardProps {
 
 /** One card. Memoised: while the song plays only the current card re-renders (its progress bar). */
 const StripCard = memo(function StripCard(c: CardProps) {
-  const voicings = useMemo(() => guitarVoicings(c.chord), [c.chord]);
+  const { instrument } = usePrefs();
+  const voicings = useMemo(() => voicingsFor(c.chord, instrument), [c.chord, instrument]);
   const pick = Math.min(c.pick, voicings.length - 1);
   const on = c.state === 'on';
   const { onSeek, onPick, start, name } = c;

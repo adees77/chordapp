@@ -1,7 +1,8 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
-import { type Chord, type Key, type Voicing, QUALITY_INTERVALS, formatChord, formatNote, guitarVoicings, spellInKey } from '@/music';
+import { type Chord, type Key, type Voicing, QUALITY_INTERVALS, formatChord, formatNote, spellInKey, voicingsFor } from '@/music';
+import { usePrefs } from '@/storage/prefs';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -23,7 +24,8 @@ export function positionLabel(v: Voicing) {
 
 /** Bottom sheet with every voicing of one chord. */
 export function PositionsSheet({ chord, shapeKey, pick, onPick, onClose }: Props) {
-  const voicings = chord ? guitarVoicings(chord) : [];
+  const { instrument } = usePrefs();
+  const voicings = chord ? voicingsFor(chord, instrument) : [];
   const name = chord ? formatChord(chord, { key: shapeKey }) : '';
   const notes = chord
     ? QUALITY_INTERVALS[chord.quality].map((iv) => formatNote(spellInKey(chord.root + iv, shapeKey), { unicode: true })).join(' · ')

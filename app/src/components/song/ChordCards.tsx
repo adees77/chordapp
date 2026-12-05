@@ -3,7 +3,8 @@ import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
-import { type Chord, type Key, formatChord, guitarVoicings, sameChord } from '@/music';
+import { type Chord, type Key, formatChord, sameChord, voicingsFor } from '@/music';
+import { usePrefs } from '@/storage/prefs';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 /** Every chord of the song as a diagram card; the playing one is highlighted. */
 export const ChordCards = memo(function ChordCards(p: Props) {
   const size = p.size ?? 80;
+  const { instrument } = usePrefs();
   return (
     <View>
       {!p.compact && (
@@ -42,7 +44,7 @@ export const ChordCards = memo(function ChordCards(p: Props) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {p.palette.map((chord) => {
           const name = formatChord(chord, { key: p.shapeKey });
-          const voicings = guitarVoicings(chord);
+          const voicings = voicingsFor(chord, instrument);
           const pick = Math.min(p.picks[name] ?? 0, voicings.length - 1);
           const on = sameChord(chord, p.current);
           return (

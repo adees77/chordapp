@@ -4,6 +4,7 @@ import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextI
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
+import { InstrumentSwitch } from '@/components/InstrumentSwitch';
 import { positionLabel } from '@/components/song/PositionsSheet';
 import {
   type Chord,
@@ -12,10 +13,11 @@ import {
   chordTones,
   formatChord,
   formatNote,
-  guitarVoicings,
   parseChord,
   spellInKey,
+  voicingsFor,
 } from '@/music';
+import { setPref, usePrefs } from '@/storage/prefs';
 import { colors, fonts, radius, space } from '@/theme';
 
 /** Roots as guitarists usually name them: flats for E♭, A♭, B♭; sharps for C♯, F♯. */
@@ -55,7 +57,8 @@ export default function Dictionary() {
 
   const chord: Chord = { root, quality, bass: null };
   const key = rootKey(root);
-  const voicings = useMemo(() => guitarVoicings({ root, quality, bass: null }), [root, quality]);
+  const { instrument } = usePrefs();
+  const voicings = useMemo(() => voicingsFor({ root, quality, bass: null }, instrument), [root, quality, instrument]);
   const info = QUALITIES.find((x) => x.q === quality)!;
   const tones = chordTones(spellInKey(root, key), quality);
 
@@ -80,7 +83,10 @@ export default function Dictionary() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Chords</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Chords</Text>
+          <InstrumentSwitch value={instrument} onChange={(v) => setPref('instrument', v)} />
+        </View>
 
         <View style={[styles.search, error && styles.searchError]}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
@@ -131,7 +137,7 @@ export default function Dictionary() {
         </View>
 
         <Text style={styles.section}>
-          {voicings.length} {voicings.length === 1 ? 'shape' : 'shapes'} · guitar
+          {voicings.length} {voicings.length === 1 ? 'shape' : 'shapes'} · {instrument}
         </Text>
         <View style={styles.grid}>
           {voicings.map((v, i) => (
@@ -188,7 +194,8 @@ function ChipRow<T extends string | number>({ items, selected, onSelect, wide }:
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space(5), paddingBottom: space(10) },
-  title: { color: colors.text, fontSize: 34, fontFamily: fonts.extrabold, marginTop: space(4), marginBottom: space(4) },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(4), marginBottom: space(4) },
+  title: { color: colors.text, fontSize: 34, fontFamily: fonts.extrabold },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

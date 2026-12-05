@@ -23,12 +23,13 @@ export const ChordDiagram = memo(function ChordDiagram({ voicing, size = 80, act
   const prefs = usePrefs();
   const leftHanded = leftProp ?? prefs.leftHanded;
   const strings = voicing.frets.length;
-  const padL = size * 0.21;
-  const padR = size * 0.07;
+  // Strings keep the guitar spacing; a ukulele box (4 strings) is narrower and centred.
+  const full = size - size * 0.21 - size * 0.07;
+  const sx = full / 5;
+  const gw = sx * (strings - 1);
+  const padL = size * 0.21 + (full - gw) / 2;
   const top = size * 0.24;
-  const gw = size - padL - padR;
   const gh = size;
-  const sx = gw / (strings - 1);
   const base = voicing.baseFret;
   const highest = Math.max(base, ...voicing.frets.filter((f): f is number => f !== null && f > 0));
   const FRETS = Math.max(MIN_FRETS, highest - base + 1);

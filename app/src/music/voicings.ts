@@ -54,6 +54,8 @@ const E_SHAPE: Partial<Record<Quality, Frets>> = {
   '9': [0, 2, 0, 1, 0, 2],
   maj9: [0, x, 1, 1, x, 2],
   min9: [0, 2, 0, 0, 0, 2],
+  dim7: [0, 1, x, 0, 2, x],
+  m7b5: [0, 1, 0, 0, x, x],
   '5': [0, 2, 2, x, x, x],
 };
 
@@ -74,6 +76,24 @@ const A_SHAPE: Partial<Record<Quality, Frets>> = {
   m7b5: [x, 0, 1, 0, 1, x],
   aug: [x, 0, 3, 2, 2, x],
   '5': [x, 0, 2, 2, x, x],
+};
+
+/** Root on string 4 (D shape), the four high strings only. */
+const D_SHAPE: Partial<Record<Quality, Frets>> = {
+  maj: [x, x, 0, 2, 3, 2],
+  min: [x, x, 0, 2, 3, 1],
+  '7': [x, x, 0, 2, 1, 2],
+  maj7: [x, x, 0, 2, 2, 2],
+  min7: [x, x, 0, 2, 1, 1],
+  sus2: [x, x, 0, 2, 3, 0],
+  sus4: [x, x, 0, 2, 3, 3],
+  '7sus4': [x, x, 0, 2, 1, 3],
+  '6': [x, x, 0, 2, 0, 2],
+  min6: [x, x, 0, 2, 0, 1],
+  dim7: [x, x, 0, 1, 0, 1],
+  m7b5: [x, x, 0, 1, 1, 1],
+  aug: [x, x, 0, 3, 3, 2],
+  '5': [x, x, 0, 2, 3, x],
 };
 
 /** Qualities without their own shape fall back to the closest one we have. */
@@ -113,7 +133,7 @@ function barreAt(frets: Frets, r: number, from: number): Voicing['barre'] {
 
 /** True when the chord has real shapes of its own (no stand-in from a simpler chord). */
 export function hasGuitarShapes(quality: Quality): boolean {
-  return !!(E_SHAPE[quality] || A_SHAPE[quality] || Object.keys(OPEN).some((k) => k.endsWith(`:${quality}`)));
+  return !!(E_SHAPE[quality] || A_SHAPE[quality] || D_SHAPE[quality] || Object.keys(OPEN).some((k) => k.endsWith(`:${quality}`)));
 }
 
 function movable(root: number, quality: Quality): Voicing[] {
@@ -121,6 +141,7 @@ function movable(root: number, quality: Quality): Voicing[] {
   const shapes: [Frets | undefined, number, number][] = [
     [E_SHAPE[quality], 0, mod12(root - 4)], // string 6 is E (pc 4)
     [A_SHAPE[quality], 1, mod12(root - 9)], // string 5 is A (pc 9)
+    [D_SHAPE[quality], 2, mod12(root - 2)], // string 4 is D (pc 2)
   ];
   for (const [shape, rootString, r0] of shapes) {
     if (!shape) continue;
@@ -136,7 +157,7 @@ function movable(root: number, quality: Quality): Voicing[] {
 /** Playable voicings for a chord, easiest first (open shapes, then lower barres). */
 export function guitarVoicings(chord: Chord): Voicing[] {
   let quality = chord.quality;
-  if (!E_SHAPE[quality] && !A_SHAPE[quality] && !OPEN[`${chord.root}:${quality}`]) {
+  if (!hasGuitarShapes(quality)) {
     quality = FALLBACK[quality] ?? 'maj';
   }
   const open = (OPEN[`${chord.root}:${quality}`] ?? []).map((frets) => ({ frets, baseFret: 1 }));
@@ -153,7 +174,9 @@ export function guitarVoicings(chord: Chord): Voicing[] {
 
 function cost(v: Voicing): number {
   const pressed = v.frets.filter((f): f is number => f !== null && f > 0);
-  return (v.barre ? 10 : 0) + Math.max(0, ...pressed);
+  // Shapes on four strings or fewer come after full ones at a similar height (F barre before x x 3 5 6 5).
+  const muted = v.frets.filter((f) => f === null).length;
+  return (v.barre ? 10 : 0) + Math.max(0, ...pressed) + (muted >= 2 ? 8 : 0);
 }
 
 /** Pitch classes a voicing produces, and its lowest one. */

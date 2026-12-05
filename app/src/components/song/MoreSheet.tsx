@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { InstrumentSwitch } from '@/components/InstrumentSwitch';
 import { setPref, usePrefs } from '@/storage/prefs';
 import { colors, fonts, radius } from '@/theme';
 
@@ -18,7 +19,7 @@ interface Props {
 
 /** The song screen's "…" menu: share the chords, open the video, left-handed diagrams. */
 export function MoreSheet({ visible, title, youtubeId, sheet, onClose }: Props) {
-  const { leftHanded } = usePrefs();
+  const { leftHanded, instrument } = usePrefs();
 
   const share = async () => {
     onClose();
@@ -38,6 +39,13 @@ export function MoreSheet({ visible, title, youtubeId, sheet, onClose }: Props) 
       <View style={styles.list}>
         <Row icon="share-outline" label="Share chord sheet" note="As text, to paste anywhere" onPress={share} />
         <Row icon="logo-youtube" label="Open on YouTube" onPress={openVideo} />
+        <View style={styles.row}>
+          <Ionicons name="musical-notes-outline" size={22} color={colors.text} />
+          <View style={styles.text}>
+            <Text style={styles.label}>Instrument</Text>
+          </View>
+          <InstrumentSwitch value={instrument} onChange={(v) => setPref('instrument', v)} />
+        </View>
         <View style={styles.row}>
           <Ionicons name="hand-left-outline" size={22} color={colors.text} />
           <View style={styles.text}>
