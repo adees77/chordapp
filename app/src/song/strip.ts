@@ -32,3 +32,21 @@ export function stripIndexAt(items: StripItem[], t: number): number {
   }
   return found;
 }
+
+/**
+ * Where the strip stands at t, in cards: k means card k is centred. Card i reaches the centre
+ * exactly when its chord starts and slides on steadily until the next one arrives, so the
+ * cards move continuously with the music instead of jumping on each change.
+ */
+export function stripPosition(items: StripItem[], t: number): number {
+  if (items.length === 0) return 0;
+  const i = stripIndexAt(items, t);
+  if (i < 0) {
+    const first = items[0].start;
+    return first > 0 ? Math.max(t / first, 0) - 1 : 0;
+  }
+  const start = items[i].start;
+  const next = i + 1 < items.length ? items[i + 1].start : items[i].end;
+  if (next <= start) return i;
+  return i + Math.min((t - start) / (next - start), 1);
+}

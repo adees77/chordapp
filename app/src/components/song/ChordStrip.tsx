@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, Easing, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
 import { type Chord, type ChordEvent, type Key, formatChord, guitarVoicings } from '@/music';
-import { stripIndexAt, stripItems } from '@/song/strip';
+import { stripIndexAt, stripItems, stripPosition } from '@/song/strip';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -25,46 +25,75 @@ const GAP = 8;
 const RESUME_MS = 2500;
 
 /**
- * The song's chords in playing order. The current one sits in the centre and the strip
- * scrolls on to the next chord as the song plays. Tap a card to jump there.
+ * The song's chords in playing order, moving with the music: the next card glides towards the
+ * centre and arrives exactly when its chord starts (stripPosition). Drag to look around; the
+ * strip follows playback again RESUME_MS after you let go. Tap a card to jump there.
  */
 export const ChordStrip = memo(function ChordStrip(p: Props) {
   const size = p.size ?? 80;
   const cardW = size + 18;
+  const pitch = cardW + GAP;
   const items = useMemo(() => stripItems(p.events), [p.events]);
   const index = stripIndexAt(items, p.time);
   const focus = Math.max(index, 0);
 
-  const scroll = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
+  const side = (width - cardW) / 2;
+  const target = side - stripPosition(items, p.time) * pitch;
+  const minX = side - Math.max(items.length - 1, 0) * pitch;
+
+  const [x] = useState(() => new Animated.Value(0));
+  const pos = useRef(0); // last value of x, kept in step by a listener
+  const dragging = useRef(false);
   const userUntil = useRef(0);
   const resume = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [follow, setFollow] = useState(0); // bumped to re-centre after a manual scroll
+  const [follow, setFollow] = useState(0); // bumped when following resumes after a drag
 
-  const side = Math.max((width - cardW) / 2, 16);
-
-  // Re-centre on every chord change, and once a second as a safety net (a scroll that
-  // didn't come from a drag, a layout change); a no-op when already centred.
-  const tick = Math.floor(p.time);
   useEffect(() => {
-    if (!width || Date.now() < userUntil.current) return;
-    scroll.current?.scrollTo({ x: focus * (cardW + GAP), animated: true });
-  }, [focus, width, cardW, follow, tick]);
+    const id = x.addListener(({ value }) => (pos.current = value));
+    return () => {
+      x.removeListener(id);
+      clearTimeout(resume.current);
+    };
+  }, [x]);
 
-  useEffect(() => () => clearTimeout(resume.current), []);
+  // Follow playback: short linear steps between time updates (every 40 ms) look continuous.
+  // Right after a drag, glide back over 450 ms instead.
+  const resumed = useRef(0);
+  useEffect(() => {
+    if (!width || dragging.current || Date.now() < userUntil.current) return;
+    const back = resumed.current !== follow;
+    resumed.current = follow;
+    Animated.timing(x, {
+      toValue: target,
+      duration: back ? 450 : 60,
+      easing: back ? Easing.out(Easing.cubic) : Easing.linear,
+      useNativeDriver: true,
+    }).start();
+  }, [target, width, follow, x]);
 
-  const pauseFollow = () => {
-    userUntil.current = Number.MAX_SAFE_INTEGER;
-    clearTimeout(resume.current);
-  };
-  const resumeLater = () => {
-    userUntil.current = Date.now() + RESUME_MS;
-    clearTimeout(resume.current);
-    resume.current = setTimeout(() => {
-      userUntil.current = 0;
-      setFollow((n) => n + 1);
-    }, RESUME_MS);
-  };
+  const pan = useMemo(() => {
+    let base = 0;
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        x.stopAnimation();
+        base = pos.current;
+        dragging.current = true;
+        clearTimeout(resume.current);
+      },
+      onPanResponderMove: (_, g) => x.setValue(Math.min(Math.max(base + g.dx, minX - side), side + side)),
+      onPanResponderRelease: () => {
+        dragging.current = false;
+        userUntil.current = Date.now() + RESUME_MS;
+        resume.current = setTimeout(() => {
+          userUntil.current = 0;
+          setFollow((n) => n + 1);
+        }, RESUME_MS);
+      },
+    });
+  }, [x, minX, side]);
 
   const current = items[focus];
   const progress = index >= 0 && current ? Math.min(Math.max((p.time - current.start) / (current.end - current.start), 0), 1) : 0;
@@ -84,19 +113,8 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
           />
         </View>
       </View>
-      <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-        <ScrollView
-          ref={scroll}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: GAP, paddingHorizontal: side }}
-          snapToInterval={cardW + GAP}
-          decelerationRate="fast"
-          onScrollBeginDrag={pauseFollow}
-          onScrollEndDrag={resumeLater}
-          onMomentumScrollEnd={resumeLater}
-          scrollEventThrottle={64}
-        >
+      <View style={styles.window} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
+        <Animated.View style={[styles.row, { transform: [{ translateX: x }] }]}>
           {items.map((item, i) => {
             const name = formatChord(item.chord, { key: p.shapeKey });
             const voicings = guitarVoicings(item.chord);
@@ -127,13 +145,15 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </Animated.View>
       </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  window: { overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: GAP, alignSelf: 'flex-start' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 6 },
   title: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
