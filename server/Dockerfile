@@ -12,6 +12,8 @@ RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- -
  && deno --version
 
 RUN pip install --no-cache-dir uv
+# uv-managed Pythons (3.10 for CREMA) must live outside /root: the worker user runs them.
+ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python
 WORKDIR /srv
 
 # Main env: engine + beats + worker. CPU-only PyTorch keeps the image small.

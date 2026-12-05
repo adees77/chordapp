@@ -1,0 +1,23 @@
+# Chord analysis worker on Fly.io (docs/BACKEND.md "Worker on Fly.io").
+# No HTTP service: the worker polls the Supabase jobs table, so it runs all the time.
+#   cd server && fly deploy --remote-only     (the image is built on Fly's builder, not this Mac)
+#   fly secrets set SUPABASE_SERVICE_ROLE_KEY=... YTDLP_PROXIES=...
+app = "chordapp-worker"
+primary_region = "sjc"   # next to the Supabase project (us-west-2, Oregon)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  SUPABASE_URL = "https://mlfqjynpyzfxcilfpvoa.supabase.co"
+  MAX_DURATION = "600"
+  MAX_ATTEMPTS = "3"
+  POLL_SECONDS = "1"
+
+# Cheapest start (~$5.7/month): 1 shared CPU, 1 GB RAM plus swap on the root disk for the models.
+# Slower songs (~40-80 s). Next step up: size = "shared-cpu-2x", memory = "4gb" (~$20/month).
+swap_size_mb = 2048
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

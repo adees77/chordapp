@@ -75,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (live Supabase project; app and Mac worker use it)
+Last updated: 2026-12-05 (new analyzing screen; worker deployed on Fly.io, blocked by YouTube until proxies)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -136,6 +136,13 @@ Done:
   (publishable key); the worker on the Mac uses it via `server/.env` (secret key, owner pasted it).
   Checked end to end: anonymous sign-in → request_analysis → worker → song opens in the app (16 s).
   Details: docs/BACKEND.md "Live project".
+- Analyzing screen redesigned: YouTube thumbnail, a small guitar that strums chord shapes (C G Am Em D)
+  with notes rising from the sound hole, rotating stage phrases ("Fetching the audio", "Extracting chords"…)
+  and a progress bar that runs fast first and slows near the end (`src/api/analysisProgress.ts`, tested:
+  exponential ease-out, tau 18 s, never past 96 %, never behind the worker). Reduce Motion: no strum/notes.
+- Worker deployed on Fly.io (`chordapp-worker`, shared-cpu-1x 1 GB + swap, ~$5.7/month, `server/fly.toml`).
+  Runs fine but YouTube blocks Fly's IP ("confirm you're not a bot"): machine stopped, Mac worker serves.
+  Docs: docs/BACKEND.md "Worker on Fly.io".
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
@@ -148,16 +155,17 @@ Not done yet / known gaps:
 - Other tabs (Listen, Tuner) are placeholders. 11, m11, 13, m(maj7) not offered in the Chords tab
   (no shapes of their own; on the song screen they borrow a simpler chord's shape).
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
-- Worker runs on the owner's Mac (analysis only while it is on): no worker host yet. Worker Docker
-  image written but its build not yet verified. No EAS env vars yet.
+- Worker runs on the owner's Mac (analysis only while it is on): the Fly worker needs residential proxies
+  first. Of the ~17 s per song, ~9 s is YouTube (page ~4 s + download ~2 s + overhead); other yt-dlp clients
+  get 403 / "reload", so no safe win there. No EAS env vars yet.
 - No YouTube search, RevenueCat webhook, chart preloading, Realtime (app polls).
 
 ## Next
 
 1. Owner checks the song screen and the new chords (Poppin and others) on the iPhone; fix what
    they report (incl. the new Capo and Key sheets).
-2. Worker host: owner picks Modal / Fly.io / VPS and a residential proxy provider; Claude deploys the
-   Docker image with `server/.env`. Then YouTube search + chart preloading.
+2. Owner buys residential proxies (per-GB, ~2–3 MB per song); Claude sets `YTDLP_PROXIES` on Fly, starts the
+   machine, stops the Mac worker. Then YouTube search + chart preloading (popular songs ready instantly).
 3. Then: Tuner (dev build), paywall (RevenueCat).
 
 ## Rule: keep this file current

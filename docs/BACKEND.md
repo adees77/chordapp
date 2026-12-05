@@ -93,10 +93,30 @@ To test without the limit on a real project: `update profiles set is_premium = t
   `cd server && set -a && . ./.env && set +a && .venv/bin/python -m worker`
   (songs are analysed only while the Mac is on).
 
+## Worker on Fly.io (since 2026-12-05)
+
+App `chordapp-worker` (owner's Fly account, Pay As You Go), region `sjc` next to the database.
+Config: `server/fly.toml`; the secret key is a Fly secret (`fly secrets set SUPABASE_SERVICE_ROLE_KEY=...`).
+No HTTP service: one machine runs `python -m worker` all the time and polls the jobs table.
+
+```bash
+cd server && fly deploy --remote-only --ha=false     # build on Fly's builder, roll out
+fly logs -a chordapp-worker                          # "models loaded", "worker started", "done <video>: ..."
+fly machine start <id> -a chordapp-worker            # after a crash loop the machine stays stopped
+```
+
+- Size: `shared-cpu-1x`, 1 GB RAM + 2 GB swap (~$5.7/month). Models load in ~70 s after a restart.
+  Next step up if songs are too slow: `shared-cpu-2x` / 4 GB (~$20/month).
+- The image runs as the non-root user `worker`, so uv's Python 3.10 (for CREMA) is installed under
+  `/opt/uv-python` (`UV_PYTHON_INSTALL_DIR`), not in root's home.
+- Only one worker should poll the live project; stop the Mac worker (`pkill -f "m worker"`) while Fly runs.
+- **Status 2026-12-05:** deployed and working, but YouTube answers Fly's IP with "Sign in to confirm you're
+  not a bot". The machine is stopped (`fly machine stop`) and the Mac worker serves the app until
+  residential proxies are set (`fly secrets set YTDLP_PROXIES=...`, then `fly machine start`).
+
 ## Still to do to be fully live
 
-1. Worker host: run the Docker image with `server/.env` on Modal, Fly.io or a small VPS. YouTube blocks
-   most datacenter IPs, so set `YTDLP_PROXIES` (residential proxies, ~$5–20/month).
+1. Residential proxies for the Fly worker (`YTDLP_PROXIES` as a Fly secret) if YouTube blocks Fly's IPs.
 2. EAS env vars for the app (URL + publishable key) when we make builds.
 
 ## Not done yet
