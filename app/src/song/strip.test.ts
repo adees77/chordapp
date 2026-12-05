@@ -1,6 +1,6 @@
 import { parseChord } from '@/music';
 
-import { stripIndexAt, stripItems, stripPosition } from './strip';
+import { GLIDE_SECONDS, stripIndexAt, stripItems, stripPosition } from './strip';
 
 const ev = (start: number, end: number, label: string | null) => ({ start, end, chord: label ? parseChord(label) : null });
 
@@ -23,18 +23,24 @@ test('current chord index', () => {
   expect(stripIndexAt([], 1)).toBe(-1);
 });
 
-test('strip position moves continuously and centres each chord as it starts', () => {
+test('strip position: current card holds the centre, next one eases in and lands on its start', () => {
   const items = stripItems([ev(2, 4, 'C'), ev(4, 5, 'G'), ev(6, 10, 'Am')]);
-  expect(stripPosition(items, 0)).toBe(-1); // first card on its way in
-  expect(stripPosition(items, 1)).toBe(-0.5);
+  expect(stripPosition(items, 0)).toBe(-1); // before the first chord
   expect(stripPosition(items, 2)).toBe(0); // C starts: centred
-  expect(stripPosition(items, 3)).toBe(0.5);
-  expect(stripPosition(items, 4)).toBe(1); // G starts
-  expect(stripPosition(items, 5)).toBe(1.5); // gap: G keeps sliding until Am at 6
-  expect(stripPosition(items, 6)).toBe(2);
-  expect(stripPosition(items, 12)).toBe(3); // after the end
-  // never goes backwards
-  const ts = Array.from({ length: 200 }, (_, k) => k * 0.06);
-  const ps = ts.map((t) => stripPosition(items, t));
+  expect(stripPosition(items, 3)).toBe(0); // C plays: stays centred
+  expect(stripPosition(items, 4 - GLIDE_SECONDS / 2)).toBeCloseTo(0.5); // half way, eased
+  expect(stripPosition(items, 4)).toBe(1); // G starts: centred
+  expect(stripPosition(items, 6)).toBe(2); // gap keeps G until Am
+  expect(stripPosition(items, 12)).toBe(2); // after the end
+  // the glide starts slowly and never goes backwards
+  expect(stripPosition(items, 4 - GLIDE_SECONDS * 0.9)).toBeLessThan(0.01);
+  const ps = Array.from({ length: 300 }, (_, k) => stripPosition(items, k * 0.04));
   expect(ps.every((p, k) => k === 0 || p >= ps[k - 1])).toBe(true);
+});
+
+test('strip position: very short chords glide over most of their length', () => {
+  const items = stripItems([ev(0, 0.3, 'C'), ev(0.3, 0.6, 'G'), ev(0.6, 2, 'Am')]);
+  expect(stripPosition(items, 0.3)).toBe(1);
+  expect(stripPosition(items, 0.6)).toBe(2);
+  expect(stripPosition(items, 0.45)).toBeGreaterThan(1);
 });

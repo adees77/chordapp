@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, Easing, type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
-import { type Chord, type ChordEvent, type Key, formatChord, guitarVoicings } from '@/music';
+import { type Chord, type ChordEvent, type Key, type Voicing, formatChord, guitarVoicings } from '@/music';
 import { stripIndexAt, stripItems, stripPosition } from '@/song/strip';
 import { colors, fonts, radius } from '@/theme';
 
@@ -11,8 +11,12 @@ interface Props {
   events: ChordEvent[];
   time: number;
   shapeKey: Key | null;
+  /** Playback state, so a glide can run as one native animation at the right speed. */
+  playing: boolean;
+  rate: number;
   /** Chosen voicing index per chord name. */
   picks: Record<string, number>;
+  onPick: (name: string, index: number) => void;
   positions: boolean;
   onPositions: (on: boolean) => void;
   onOpen: (chord: Chord) => void;
@@ -25,9 +29,11 @@ const GAP = 8;
 const RESUME_MS = 2500;
 
 /**
- * The song's chords in playing order, moving with the music: the next card glides towards the
- * centre and arrives exactly when its chord starts (stripPosition). Drag to look around; the
- * strip follows playback again RESUME_MS after you let go. Tap a card to jump there.
+ * The song's chords in playing order. The current card holds the centre; just before the next
+ * chord the strip eases over so the next card lands in the centre as its chord starts
+ * (stripPosition). Swipe across a diagram to see the chord's other voicings. Drag the strip (by
+ * the names or the gaps) to look around; it follows playback again RESUME_MS after you let go.
+ * Tap a card to jump there.
  */
 export const ChordStrip = memo(function ChordStrip(p: Props) {
   const size = p.size ?? 80;
@@ -39,7 +45,10 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
 
   const [width, setWidth] = useState(0);
   const side = (width - cardW) / 2;
-  const target = side - stripPosition(items, p.time) * pitch;
+  const position = stripPosition(items, p.time);
+  const target = side - position * pitch;
+  // Between two cards = gliding towards the next one.
+  const dest = position > Math.floor(position) ? Math.floor(position) + 1 : null;
   const minX = side - Math.max(items.length - 1, 0) * pitch;
 
   const [x] = useState(() => new Animated.Value(0));
@@ -57,43 +66,57 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
     };
   }, [x]);
 
-  // Follow playback: short linear steps between time updates (every 40 ms) look continuous.
-  // Right after a drag, glide back over 450 ms instead.
+  // Follow playback. A glide to the next card runs as one native eased animation that ends when
+  // its chord starts; otherwise (holding, paused, after a seek) short steps to the target.
+  // Right after a drag, glide back over 450 ms.
   const resumed = useRef(0);
+  const glidingTo = useRef<number | null>(null);
+  const { playing, rate, time } = p;
   useEffect(() => {
     if (!width || dragging.current || Date.now() < userUntil.current) return;
     const back = resumed.current !== follow;
     resumed.current = follow;
+    if (!back && playing && dest !== null && dest < items.length) {
+      if (glidingTo.current === dest) return; // already on its way
+      glidingTo.current = dest;
+      Animated.timing(x, {
+        toValue: side - dest * pitch,
+        duration: Math.max(((items[dest].start - time) / Math.max(rate, 0.1)) * 1000, 16),
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      return;
+    }
+    glidingTo.current = null;
     Animated.timing(x, {
       toValue: target,
-      duration: back ? 450 : 60,
+      duration: back ? 450 : 80,
       easing: back ? Easing.out(Easing.cubic) : Easing.linear,
       useNativeDriver: true,
     }).start();
-  }, [target, width, follow, x]);
+    // time is read only when a glide starts; target and dest change with it when it matters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, dest, width, follow, x, playing, rate, side, pitch, items]);
 
-  const pan = useMemo(() => {
-    let base = 0;
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        x.stopAnimation();
-        base = pos.current;
-        dragging.current = true;
-        clearTimeout(resume.current);
-      },
-      onPanResponderMove: (_, g) => x.setValue(Math.min(Math.max(base + g.dx, minX - side), side + side)),
-      onPanResponderRelease: () => {
-        dragging.current = false;
-        userUntil.current = Date.now() + RESUME_MS;
-        resume.current = setTimeout(() => {
-          userUntil.current = 0;
-          setFollow((n) => n + 1);
-        }, RESUME_MS);
-      },
-    });
-  }, [x, minX, side]);
+  const base = useRef(0);
+  const pan = useHorizontalDrag({
+    onGrant: () => {
+      x.stopAnimation();
+      glidingTo.current = null;
+      base.current = pos.current;
+      dragging.current = true;
+      clearTimeout(resume.current);
+    },
+    onMove: (dx) => x.setValue(Math.min(Math.max(base.current + dx, minX - side), side + side)),
+    onEnd: () => {
+      dragging.current = false;
+      userUntil.current = Date.now() + RESUME_MS;
+      resume.current = setTimeout(() => {
+        userUntil.current = 0;
+        setFollow((n) => n + 1);
+      }, RESUME_MS);
+    },
+  });
 
   const current = items[focus];
   const progress = index >= 0 && current ? Math.min(Math.max((p.time - current.start) / (current.end - current.start), 0), 1) : 0;
@@ -113,7 +136,7 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
           />
         </View>
       </View>
-      <View style={styles.window} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
+      <View style={styles.window} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} {...pan}>
         <Animated.View style={[styles.row, { transform: [{ translateX: x }] }]}>
           {items.map((item, i) => {
             const name = formatChord(item.chord, { key: p.shapeKey });
@@ -128,12 +151,16 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
                 accessibilityLabel={`${name} chord at ${Math.floor(item.start)} seconds`}
               >
                 <Text style={[styles.name, on && styles.nameOn]}>{name}</Text>
-                <ChordDiagram voicing={voicings[pick]} size={size} active={on} fingers />
+                <VoicingSwiper voicings={voicings} pick={pick} size={size} active={on} onPick={(n) => p.onPick(name, n)} onTap={() => p.onSeek(item.start)} />
                 {p.positions ? (
                   <Pressable onPress={() => p.onOpen(item.chord)} hitSlop={8} style={styles.count} accessibilityLabel={`Positions for ${name}`}>
-                    <Text style={styles.countText}>
-                      {pick + 1}/{voicings.length}
-                    </Text>
+                    {voicings.length > 1 && voicings.length <= 6 ? (
+                      voicings.map((_, k) => <View key={k} style={[styles.dot, k === pick && styles.dotOn]} />)
+                    ) : (
+                      <Text style={styles.countText}>
+                        {pick + 1}/{voicings.length}
+                      </Text>
+                    )}
                     <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
                   </Pressable>
                 ) : null}
@@ -151,7 +178,100 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
   );
 });
 
+const SWIPE = 28; // px of finger travel that switches the voicing
+
+/**
+ * Responder handlers for a horizontal drag: claims the gesture once the finger has moved 8 px
+ * more sideways than up or down, so vertical scrolling still works.
+ */
+function useHorizontalDrag(h: { onGrant?: () => void; onMove: (dx: number) => void; onEnd: (dx: number) => void; onCancel?: () => void }) {
+  const start = useRef({ x: 0, y: 0 });
+  const dx = (e: GestureResponderEvent) => e.nativeEvent.pageX - start.current.x;
+  return {
+    onStartShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      return false;
+    },
+    onMoveShouldSetResponder: (e: GestureResponderEvent) => {
+      const x = Math.abs(dx(e));
+      return x > 8 && x > Math.abs(e.nativeEvent.pageY - start.current.y);
+    },
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: () => h.onGrant?.(),
+    onResponderMove: (e: GestureResponderEvent) => h.onMove(dx(e)),
+    onResponderRelease: (e: GestureResponderEvent) => h.onEnd(dx(e)),
+    onResponderTerminate: () => (h.onCancel ?? (() => h.onEnd(0)))(),
+  };
+}
+
+/** A chord diagram you can swipe left or right to see the chord's other voicings. */
+function VoicingSwiper({ voicings, pick, size, active, onPick, onTap }: {
+  voicings: Voicing[];
+  pick: number;
+  size: number;
+  active: boolean;
+  onPick: (index: number) => void;
+  onTap: () => void;
+}) {
+  // The diagram owns the touch from the start (a card is a button, and React Native never asks
+  // the views inside the current responder about a move). Tap = jump to the chord, sideways =
+  // switch voicing, mostly vertical = hand the touch to the page scroll.
+  const [dx] = useState(() => new Animated.Value(0));
+  const start = useRef({ x: 0, y: 0 });
+  const swiping = useRef(false);
+  const delta = (e: GestureResponderEvent) => ({ x: e.nativeEvent.pageX - start.current.x, y: e.nativeEvent.pageY - start.current.y });
+  const settle = () => Animated.spring(dx, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+
+  const end = (d: number) => {
+    swiping.current = false;
+    const step = d <= -SWIPE ? 1 : d >= SWIPE ? -1 : 0;
+    const next = Math.min(Math.max(pick + step, 0), voicings.length - 1);
+    if (next === pick) return settle();
+    onPick(next);
+    dx.setValue(step * size * 0.6); // the new voicing comes in from the side you swiped towards
+    Animated.spring(dx, { toValue: 0, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
+  };
+
+  const opacity = dx.interpolate({ inputRange: [-size, 0, size], outputRange: [0.2, 1, 0.2], extrapolate: 'clamp' });
+  return (
+    <View
+      accessibilityHint="Swipe left or right for other voicings"
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={(e) => {
+        start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+        swiping.current = false;
+      }}
+      onResponderMove={(e) => {
+        const d = delta(e);
+        if (!swiping.current && Math.abs(d.x) > 8 && Math.abs(d.x) > Math.abs(d.y)) swiping.current = true;
+        if (!swiping.current) return;
+        const edge = (d.x > 0 && pick === 0) || (d.x < 0 && pick === voicings.length - 1);
+        dx.setValue(edge ? d.x * 0.25 : d.x * 0.8); // resist past the first and last voicing
+      }}
+      onResponderTerminationRequest={(e) => {
+        const d = delta(e);
+        return !swiping.current && Math.abs(d.y) > Math.abs(d.x);
+      }}
+      onResponderRelease={(e) => {
+        const d = delta(e);
+        if (swiping.current) end(d.x);
+        else if (Math.abs(d.x) < 8 && Math.abs(d.y) < 8) onTap();
+      }}
+      onResponderTerminate={() => {
+        swiping.current = false;
+        settle();
+      }}
+    >
+      <Animated.View style={{ transform: [{ translateX: dx }], opacity }}>
+        <ChordDiagram voicing={voicings[pick]} size={size} active={active} fingers />
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.border },
+  dotOn: { backgroundColor: colors.accent },
   window: { overflow: 'hidden' },
   row: { flexDirection: 'row', gap: GAP, alignSelf: 'flex-start' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 6 },
@@ -172,7 +292,7 @@ const styles = StyleSheet.create({
   cardPast: { opacity: 0.45 },
   name: { color: colors.text, fontSize: 21, fontFamily: fonts.extrabold },
   nameOn: { color: colors.accent },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2, minHeight: 15 },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, minHeight: 15 },
   countText: { color: colors.textMuted, fontSize: 11, fontFamily: fonts.semibold },
   progressTrack: { position: 'absolute', left: 12, right: 12, bottom: 5, height: 3, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.accent },

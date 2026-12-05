@@ -74,7 +74,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (chord strip moves continuously)
+Last updated: 2026-12-05 (chord strip eases in; swipe a diagram for other voicings)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -87,10 +87,12 @@ Done:
   player panel (video, seek, volume, -5/+5 s, speed). Verified in the web preview.
 - Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
   (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
-  "Analyzing… N%" screen that opens the song when ready. Tests: 31 server (incl. DB) + 65 app.
-- Song screen: track playhead in the centre. Chord strip: cards in playing order glide continuously with the
-  music, each reaching the centre exactly when its chord starts (`stripPosition`, native Animated);
-  progress bar on the current card, past dimmed; tap a card to jump there; drag pauses following 2.5 s.
+  "Analyzing… N%" screen that opens the song when ready. Tests: 31 server (incl. DB) + 66 app.
+- Song screen: track playhead in the centre. Chord strip: cards in playing order; the current card holds
+  the centre and ~0.45 s before the next chord the strip eases over (one native animation) so the next
+  card lands in the centre exactly as its chord starts (`stripPosition`). Swipe left/right across a
+  diagram to switch voicings (dots under it); tap a diagram or card to jump there; drag the strip by
+  the names or gaps to look around (follows again after 2.5 s). Progress bar on the current card.
 - Chords on loop-based songs: one-beat chords no longer vanish (Yeat "Poppin": G found in 35 of 36
   bars, was 22), Beatles accuracy 0.890 -> 0.897. Local DB songs re-analysed (model_version v2).
   App: Easy/Medium merge only chords under half a beat (was one beat, which hid most one-beat chords).

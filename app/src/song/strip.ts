@@ -33,20 +33,23 @@ export function stripIndexAt(items: StripItem[], t: number): number {
   return found;
 }
 
+/** Seconds the strip takes to slide one card over; it arrives exactly when the next chord starts. */
+export const GLIDE_SECONDS = 0.45;
+
+const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+
 /**
- * Where the strip stands at t, in cards: k means card k is centred. Card i reaches the centre
- * exactly when its chord starts and slides on steadily until the next one arrives, so the
- * cards move continuously with the music instead of jumping on each change.
+ * Where the strip stands at t, in cards: k means card k is centred. The current card stays
+ * centred while its chord plays; shortly before the next chord the strip eases over, so the next
+ * card arrives in the centre exactly when its chord starts (no jump, no catching up afterwards).
  */
 export function stripPosition(items: StripItem[], t: number): number {
   if (items.length === 0) return 0;
   const i = stripIndexAt(items, t);
-  if (i < 0) {
-    const first = items[0].start;
-    return first > 0 ? Math.max(t / first, 0) - 1 : 0;
-  }
-  const start = items[i].start;
-  const next = i + 1 < items.length ? items[i + 1].start : items[i].end;
-  if (next <= start) return i;
-  return i + Math.min((t - start) / (next - start), 1);
+  const from = i < 0 ? Math.min(0, items[0].start - GLIDE_SECONDS) : items[i].start;
+  const next = i + 1 < items.length ? items[i + 1].start : Number.POSITIVE_INFINITY;
+  const glide = Math.min(GLIDE_SECONDS, 0.6 * (next - from));
+  const u = glide > 0 ? (t - (next - glide)) / glide : 1;
+  if (u <= 0) return i;
+  return i + easeInOut(Math.min(u, 1));
 }

@@ -140,8 +140,11 @@ function SongView({ song }: { song: Song }) {
           <ChordStrip
             events={chart.shapes}
             time={time}
+            playing={playing}
+            rate={rate}
             shapeKey={chart.shapeKey}
             picks={picks}
+            onPick={(name, i) => setPicks((prev) => ({ ...prev, [name]: i }))}
             positions={positions}
             onPositions={setPositions}
             onOpen={setSheetChord}
