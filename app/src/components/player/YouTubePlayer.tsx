@@ -1,5 +1,5 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import YoutubeIframe, { type YoutubeIframeRef } from 'react-native-youtube-iframe';
 
 import type { PlayerState, YouTubePlayerHandle, YouTubePlayerProps } from './types';
@@ -22,6 +22,7 @@ export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerP
   const inner = useRef<YoutubeIframeRef>(null);
   const state = useRef<PlayerState>('idle');
   const [kick, setKick] = useState(false); // muted start in progress
+  const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(false); // drops `play` for one render so it is sent again
 
   useImperativeHandle(ref, () => ({
@@ -48,6 +49,11 @@ export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerP
 
   return (
     <View pointerEvents="none" style={{ height }}>
+      {error && (
+        <Text style={{ position: 'absolute', zIndex: 1, left: 8, right: 8, top: 8, color: '#FF8A8D', fontSize: 12 }}>
+          Player error: {error}
+        </Text>
+      )}
       <YoutubeIframe
         ref={inner}
         videoId={videoId}
@@ -56,6 +62,7 @@ export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerP
         playbackRate={rate}
         mute={muted || kick}
         onReady={onReady}
+        onError={(e?: string) => setError(e ?? 'unmapped code (153 = embed configuration)')}
         initialPlayerParams={{ controls: false, modestbranding: true, rel: false, preventFullScreen: true, iv_load_policy: 3 }}
         webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false, scrollEnabled: false }}
         onChangeState={(s: string) => {

@@ -29,8 +29,12 @@ work in airplane mode; it has an in-app YouTube browser).
 - The owner's MacBook goes away soon: everything must live in GitHub (`adees77/chordapp`), EAS and
   hosted services. Nothing may depend on this Mac. Native builds: **EAS Build** (cloud), no Xcode.
   The owner has an Apple Developer account.
-- Testing: today Expo Go (`cd app && npx expo start --tunnel`); from stage A of PLAN.md a development
-  build installed through EAS (Expo Go cannot load native modules such as model runtimes or the tuner).
+- Testing: the owner uses the **EAS development build** installed on the iPhone (Expo project
+  `@adis_shirinbek/chordapp`, bundle id `com.chordapp.app`, build profile `development`). JS changes arrive
+  with `cd app && npx expo start --dev-client --tunnel` and a reload; a new build (`npx eas-cli build -p ios
+  --profile development`, owner enters Apple login + 2FA code in the terminal) is needed only for new native
+  modules. Claude checks everything non-native in the web preview first and hands the phone only what the
+  browser cannot show (native YouTube player, sound, gestures, models, microphone).
 - Never commit audio files, `.env`, `.venv*`, `ios/`, `android/`, model checkpoints over a few MB
   (ship models through a release step, not git).
 
@@ -78,7 +82,7 @@ work in airplane mode; it has an in-app YouTube browser).
 ## Commands
 
 ```bash
-cd app && npx expo start --tunnel # Expo Go on the phone (until the dev build exists)
+cd app && npx expo start --dev-client --tunnel   # dev build on the phone
 cd app && npx expo start --web    # web preview (port 8090 in .claude/launch.json)
 cd app && npm test && npm run typecheck && npx expo lint
 cd server && .venv/bin/python -m pytest -q tests
@@ -111,7 +115,7 @@ All listed in PLAN.md §1. In short:
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (plan rewritten for the on-device direction)
+Last updated: 2026-12-06 (stage A done: EAS dev build on the owner's iPhone)
 
 Done:
 - Theory engine in TS (transpose, capo, Easy/Medium/Hard, roman numerals, guitar voicings incl. E/A/D
@@ -133,9 +137,12 @@ Done:
   analysis 7–13 s. Other yt-dlp clients are blocked (403 / "reload").
 
 Not done yet / known gaps:
-- Nothing since the first iPhone test has been checked on the phone (Chords, Saved, More menu,
-  ukulele, Capo/Key sheets, analyzing screen).
-- No development build yet; Expo Go only.
+- Still to look at on the phone: Chords, Saved, More menu, ukulele, Capo/Key sheets (Play, Pause, speed
+  and the analyzing screen work).
+- The native YouTube player used `postMessage` for play/pause/mute/speed, which never reaches the page in
+  our iOS build (speed was never handled at all). Fixed with a patch-package patch of
+  react-native-youtube-iframe (`app/patches`, applied by `postinstall`): every command goes through
+  `injectJavaScript`. Keep it in mind when upgrading that library.
 - Video is 224x126, below YouTube's 200x200 minimum player size: revisit before store release.
 - Share on the web preview does nothing in browsers without navigator.share.
 - Saved/Recent live only on the device. Listen and Tuner tabs are placeholders.
@@ -144,13 +151,11 @@ Not done yet / known gaps:
 
 ## Next (PLAN.md §4)
 
-1. **Stage A:** EAS development build on the owner's iPhone (`eas.json`, device registration, Supabase
-   env vars in EAS), then the owner checks everything listed under "not checked on the phone".
-2. **Stage B:** in-app YouTube browser ("Get chords" on any opened video), share-from-YouTube, audio
+1. **Stage B:** in-app YouTube browser ("Get chords" on any opened video), share-from-YouTube, audio
    fetched on the phone; bridge: phone uploads audio → Fly worker analyses (Mac worker off).
-3. **Stage C:** models on the phone (ONNX export of CREMA and Beat This!, CQT/log-mel features,
+2. **Stage C:** models on the phone (ONNX export of CREMA and Beat This!, CQT/log-mel features,
    TS port of the decoding with golden tests), files offline, results into the shared cache.
-4. Then D (live microphone + tuner), E (own model, in parallel), F–H (accounts, paywall, polish, stores).
+3. Then D (live microphone + tuner), E (own model, in parallel), F–H (accounts, paywall, polish, stores).
 
 ## Rule: keep this file current
 
