@@ -14,7 +14,7 @@ import { type ChordEvent, type Key, formatChord } from "@/music";
 import { colors, fonts, radius } from "@/theme";
 
 const PX = 46; // px per second
-const PLAYHEAD = 0.28; // share of the width left of the playhead
+const PLAYHEAD = 0.5; // playhead in the middle: the current chord sits in the centre, like the strip below
 const CHUNK = 10; // seconds per rendered chunk
 const HEIGHT = 142;
 const WAVE_MID = 88;

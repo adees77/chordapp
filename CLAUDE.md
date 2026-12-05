@@ -85,7 +85,7 @@ Done:
 - Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
   (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
   "Analyzing… N%" screen that opens the song when ready. Tests: 23 server (incl. DB) + 60 app.
-- Song screen chord strip: cards follow playback in playing order, current chord centred
+- Song screen: track playhead in the centre. Chord strip: cards follow playback in playing order, current chord centred
   with a progress bar, past dimmed; tap a card to jump there; manual scroll pauses following 2.5 s.
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
