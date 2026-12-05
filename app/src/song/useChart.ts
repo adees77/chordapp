@@ -35,6 +35,8 @@ export interface Chart {
   shapeKey: Key | null;
   capo: number;
   suggestedCapo: number;
+  /** Chords as they sound (level and key change applied, before the capo). */
+  sounding: ChordEvent[];
   /** Chord shapes to play, on the song timeline. */
   shapes: ChordEvent[];
   /** Distinct shapes in order of first appearance. */
@@ -62,7 +64,7 @@ export function useChart(song: Song, settings: ChartSettings): Chart {
       if (e.chord && !palette.some((c) => sameChord(c, e.chord))) palette.push(e.chord);
     }
 
-    return { soundingKey, shapeKey, capo, suggestedCapo, shapes, palette, bars: buildBars(song, shapes) };
+    return { soundingKey, shapeKey, capo, suggestedCapo, sounding, shapes, palette, bars: buildBars(song, shapes) };
   }, [song, settings]);
 }
 

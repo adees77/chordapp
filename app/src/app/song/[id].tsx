@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,11 +13,13 @@ import { ChordStrip } from '@/components/song/ChordStrip';
 import { PlayerPanel } from '@/components/song/PlayerPanel';
 import { PositionsSheet } from '@/components/song/PositionsSheet';
 import { RemoteStatus } from '@/components/song/RemoteStatus';
-import { KeyStepper, Toolbar, type ViewMode } from '@/components/song/Toolbar';
+import { CapoSheet, KeySheet } from '@/components/song/SettingSheets';
+import { Toolbar, type ViewMode } from '@/components/song/Toolbar';
 import { Track } from '@/components/song/Track';
 import { type Song, getSong } from '@/demo/songs';
-import { type Chord, type Difficulty, formatChord, formatKey } from '@/music';
+import { type Chord, type Difficulty, formatChord, formatKey, transposeChord } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
+import { mainChords } from '@/song/summary';
 import { seekFakeClock, usePlaybackTime } from '@/song/usePlaybackTime';
 import { colors, fonts } from '@/theme';
 
@@ -49,13 +51,14 @@ function SongView({ song }: { song: Song }) {
   const [rate, setRate] = useState(1);
   const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>('lane');
-  const [keyOpen, setKeyOpen] = useState(false);
+  const [setting, setSetting] = useState<'capo' | 'key' | null>(null);
   const [positions, setPositions] = useState(true);
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [sheetChord, setSheetChord] = useState<Chord | null>(null);
   const [settings, setSettings] = useState<ChartSettings>({ level: 'easy', transpose: 0, capo: null });
 
   const chart = useChart(song, settings);
+  const main = useMemo(() => mainChords(chart.sounding), [chart.sounding]);
   const time = usePlaybackTime(player, playing, rate);
   const index = eventIndexAt(chart.shapes, time);
   const current = index >= 0 ? chart.shapes[index].chord : null;
@@ -97,16 +100,26 @@ function SongView({ song }: { song: Song }) {
         <Toolbar
           level={settings.level}
           capo={chart.capo}
+          keyName={chart.soundingKey && formatKey(chart.soundingKey)}
           transpose={settings.transpose}
           meter={song.meter}
           view={view}
-          keyOpen={keyOpen}
           onLevel={() => set({ level: NEXT_LEVEL[settings.level], capo: null })}
-          onCapo={() => set({ capo: chart.capo > 0 ? 0 : chart.suggestedCapo || 2 })}
-          onKey={() => setKeyOpen((o) => !o)}
+          onCapo={() => setSetting('capo')}
+          onKey={() => setSetting('key')}
           onView={setView}
         />
-        {keyOpen && <KeyStepper value={settings.transpose} onChange={(transpose) => set({ transpose, capo: null })} />}
+        {chart.capo > 0 && (
+          <Pressable onPress={() => setSetting('capo')} style={styles.capoHint} accessibilityRole="button">
+            <Text style={styles.capoHintText} numberOfLines={1}>
+              Capo on fret {chart.capo} · play{' '}
+              <Text style={styles.capoHintChords}>
+                {main.map((c) => formatChord(transposeChord(c, -chart.capo), { key: chart.shapeKey })).join(' ')}
+              </Text>{' '}
+              · sounds {main.map((c) => formatChord(c, { key: chart.soundingKey })).join(' ')}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {view === 'lane' ? (
@@ -170,6 +183,24 @@ function SongView({ song }: { song: Song }) {
         onSeek={seek}
       />
 
+      <CapoSheet
+        visible={setting === 'capo'}
+        chords={main}
+        soundingKey={chart.soundingKey}
+        capo={chart.capo}
+        suggested={chart.suggestedCapo}
+        onPick={(capo) => set({ capo })}
+        onClose={() => setSetting(null)}
+      />
+      <KeySheet
+        visible={setting === 'key'}
+        chords={main}
+        originalKey={song.key}
+        transpose={settings.transpose}
+        onChange={(transpose) => set({ transpose, capo: null })}
+        onClose={() => setSetting(null)}
+      />
+
       <PositionsSheet
         chord={sheetChord}
         shapeKey={chart.shapeKey}
@@ -206,6 +237,9 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
   subtitle: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.medium, marginTop: 1 },
   toolbar: { paddingHorizontal: 16, gap: 8 },
+  capoHint: { paddingHorizontal: 4 },
+  capoHintText: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold },
+  capoHintChords: { color: colors.accent, fontFamily: fonts.bold },
   middle: { flex: 1, marginTop: 10 },
   middleContent: { gap: 14, paddingBottom: 12 },
   pad: { paddingHorizontal: 16 },
