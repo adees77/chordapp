@@ -2,6 +2,7 @@
 
 Mobile app (iOS + Android, Expo) that turns any song into playable guitar chords.
 
+- `CLAUDE.md`: current status, next steps and working rules (start here)
 - `PLAN.md`: product and development plan
 - `docs/CHORD_ENGINE.md`: how chords are extracted from audio (pipeline, licences, quality metrics)
 - `docs/MUSIC_THEORY.md`: theory rules the app implements (spelling, transposition, capo, difficulty levels)

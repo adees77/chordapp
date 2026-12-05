@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+Read this first in every new session. It says what the project is, where it stands and
+how we work. **Keep the "Status" and "Next" sections current** (rule at the bottom).
+
+## The project
+
+Mobile app (iOS + Android, React Native **Expo**) in the spirit of Chordify / Chord ai:
+paste a song link (YouTube etc.), get synced guitar chords. Global market, English UI.
+Guitar and ukulele only (no piano). Freemium: 3 new songs per week free, Medium and Hard
+levels paid. Full product plan: `PLAN.md` (in Russian).
+
+## Who and how we work
+
+- The owner talks in **Russian**; answer in Russian. Code, comments, commits in English.
+- Claude writes all the code. The owner decides, tests and handles accounts.
+- The owner tests on an **iPhone in Expo Go** (`cd app && npx expo start`, signed in to Expo).
+  The owner's MacBook goes away soon: work must live in GitHub (`adees77/chordapp`) and run
+  from any machine. Native builds later via EAS / a friend's Mac with Xcode.
+- Never commit audio files, `.env`, `.venv*`, `ios/`, `android/`.
+- The owner enters credentials themselves (Expo login, Apple, Google, etc.).
+
+## Repo layout
+
+- `app/`: Expo app (SDK 58, RN 0.88, React 19, TypeScript strict, expo-router)
+  - `src/app/`: routes. `(tabs)/` = Browse, Listen, Saved, Chords, Tuner; `song/[id].tsx` = song screen
+  - `src/music/`: music theory engine (notes, keys, chords, transpose, simplify Easy/Medium/Hard,
+    capo, roman numerals, guitar voicings, finger numbers). Fully unit-tested.
+  - `src/song/`: `useChart` (settings to chart), `usePlaybackTime` (synced clock)
+  - `src/components/`: `ChordDiagram`, `player/` (YouTube native + web), `song/` (Track, Toolbar,
+    ChordCards, PositionsSheet, PlayerPanel, BeatGrid)
+  - `src/demo/songs/*.json`: 6 real songs analysed by the engine, bundled until the backend exists
+  - `src/theme.ts`: design tokens (dark, amber accent `#FFB547`, font **Manrope**)
+- `server/`: Python chord engine (`python -m engine <file> --json`)
+  - CREMA (ISC licence) is the primary recogniser, run in `.venv-crema` (Python 3.10, TF);
+    our native HPSS+chroma+HMM recogniser is the fallback. Beats: Beat This! (MIT).
+  - Output: key, bpm, timeSignature, beats, downbeats, chords, loop, `wave` (loudness, 10/s)
+- `docs/CHORD_ENGINE.md`: pipeline, licences, quality numbers. `docs/MUSIC_THEORY.md`: theory rules.
+- `docs/design_mockups_gen.py`: generator of the design mockups.
+
+## Commands
+
+```bash
+cd app && npx expo start          # Expo Go on the phone
+cd app && npx expo start --web    # web preview (port 8090 in .claude/launch.json)
+cd app && npm test && npm run typecheck && npx expo lint
+cd server && .venv/bin/python -m pytest -q tests
+```
+
+Web preview: add `?clock=1` to a song URL to fake playback when the browser cannot play YouTube.
+
+## Decisions already made (don't reopen without the owner)
+
+- Licences: only commercial-friendly models. BTC and madmom weights are non-commercial: rejected.
+- YouTube: official embedded player in the app, never download or overlay it. Server fetches
+  audio once per video, analyses, deletes it, caches the result by video id.
+- Design: dark theme, amber accent, Manrope. Song screen = track on top, then chord cards,
+  player at the bottom (canvas "Chord app: design concepts", v2 row:
+  https://claude.ai/artifact/CtBF3J2mkZVJRNvTD5uMiy).
+- Working name in mockups: "Strumly" (not final).
+
+## Status (update after every change)
+
+Last updated: 2026-12-05
+
+Done:
+- Product plan (`PLAN.md`), engine and theory docs.
+- Music theory engine in TS with 40 passing tests.
+- Chord engine: CREMA + Beat This!, about 90% chord accuracy on 6 real songs checked against
+  public chord sheets (`docs/CHORD_ENGINE.md` section 9).
+- Browse tab: list of 6 bundled songs.
+- Song screen v2 in the app: waveform track with bars, beats and chord names; toolbar
+  (level, capo, key, meter, track/grid); chord cards with finger numbers and a Positions sheet;
+  player panel (video, seek, volume, -5/+5 s, speed). Verified in the web preview.
+
+Not done yet / known gaps:
+- Song screen not yet checked on the iPhone by the owner.
+- Header buttons Save and More do nothing. Ukulele only in mockups.
+- Other tabs (Listen, Saved, Chords dictionary, Tuner) are placeholders.
+- Tuner and microphone need a dev build (EAS); Expo Go can't run them.
+- No backend: no pasting arbitrary links yet.
+
+## Next
+
+1. Owner checks the song screen on the iPhone; fix what they report.
+2. Backend (PLAN.md stage 2): Supabase (DB, auth, limits), job queue, worker that downloads
+   audio (yt-dlp + proxies) and runs the engine in Docker; Browse "paste a link" flow.
+3. Then: Chords dictionary, Saved/History, Tuner (dev build), paywall (RevenueCat).
+
+## Rule: keep this file current
+
+At the end of every task that changes the app, the engine or a decision:
+1. Update "Status", "Next" and the date above (and "Decisions" if one was made).
+2. Commit this file together with the change and push.
