@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,6 +17,8 @@ import { CapoSheet, KeySheet } from '@/components/song/SettingSheets';
 import { Toolbar, type ViewMode } from '@/components/song/Toolbar';
 import { TRACK_CHUNK, Track } from '@/components/song/Track';
 import { type Song, getSong } from '@/demo/songs';
+import { addRecent, entryFor, isSaved, toggleSaved } from '@/library/library';
+import { updateLibrary, useLibrary } from '@/library/useLibrary';
 import { type Chord, type Difficulty, formatChord, formatKey, transposeChord } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
 import { mainChords } from '@/song/summary';
@@ -55,6 +57,11 @@ function SongView({ song }: { song: Song }) {
   const [sheetChord, setSheetChord] = useState<Chord | null>(null);
   const [settings, setSettings] = useState<ChartSettings>({ level: 'easy', transpose: 0, capo: null });
 
+  const { library } = useLibrary();
+  const saved = isSaved(library, song.id);
+  useEffect(() => updateLibrary((lib) => addRecent(lib, entryFor(song, Date.now()))), [song]);
+  const toggleSave = () => updateLibrary((lib) => toggleSaved(lib, entryFor(song, Date.now())));
+
   const chart = useChart(song, settings);
   const main = useMemo(() => mainChords(chart.sounding), [chart.sounding]);
   const playback = usePlayback(player, song.duration);
@@ -86,8 +93,15 @@ function SongView({ song }: { song: Song }) {
             {meta}
           </Text>
         </View>
-        <Pressable hitSlop={8} style={styles.headerBtn} accessibilityLabel="Save song">
-          <Ionicons name="heart-outline" size={23} color={colors.text} />
+        <Pressable
+          hitSlop={8}
+          onPress={toggleSave}
+          style={styles.headerBtn}
+          accessibilityRole="button"
+          accessibilityLabel={saved ? 'Remove from saved' : 'Save song'}
+          accessibilityState={{ selected: saved }}
+        >
+          <Ionicons name={saved ? 'heart' : 'heart-outline'} size={23} color={saved ? colors.accent : colors.text} />
         </Pressable>
         <Pressable hitSlop={8} style={styles.headerBtn} accessibilityLabel="More">
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />

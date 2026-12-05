@@ -75,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (Chords dictionary tab, new guitar shapes)
+Last updated: 2026-12-05 (Saved tab: saved songs and history; Save button works)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -118,16 +118,20 @@ Done:
   in the bass, at most 4 fingers, no barre over a muted string). Barres now end at the last string held
   at the barre fret; diagrams grow to 5 frets for wide shapes. Song screen benefits too (no more stand-in
   shapes for those chords).
+- Saved tab: "Saved" (heart on the song screen saves / unsaves, heart in the list removes) and "Recent"
+  (every opened song, newest first, last 30, "Clear history"). Kept on the device in AsyncStorage
+  (`src/library/`: pure list logic, unit-tested, + `useLibrary` store). Browse and Saved share `SongRow`.
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
 Not done yet / known gaps:
-- Phone fixes above and the Chords tab not yet checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
+- Phone fixes above, the Chords and Saved tabs not yet checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
 - Video is 224x126, below YouTube's 200x200 minimum player size: revisit before store release.
 - Testing from the phone on the Mac's own hotspot needs tunnels: `npx expo start --tunnel` and
   `cloudflared tunnel --url http://localhost:54321` (its URL goes into app/.env, changes each run).
-- Header buttons Save and More do nothing. Ukulele only in mockups.
-- Other tabs (Listen, Saved, Tuner) are placeholders. Chords tab is guitar only (ukulele later);
+- Header button More does nothing. Ukulele only in mockups.
+- Saved/Recent live only on the device: lost on reinstall, not synced (could move to Supabase later).
+- Other tabs (Listen, Tuner) are placeholders. Chords tab is guitar only (ukulele later);
   some chords have just 1-2 shapes (m7♭5, dim7, maj9: no E-shape yet). 11, m11, 13, m(maj7) not offered.
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
 - Phone testing of pasted links: `app/.env` must use the Mac's LAN IP (not 127.0.0.1);
@@ -143,7 +147,7 @@ Not done yet / known gaps:
 2. Go live: owner creates the Supabase project (enable anonymous sign-ins) and picks a worker
    host + residential proxies; then `supabase db push`, app env vars, deploy worker
    (docs/BACKEND.md "Going live"). Then YouTube search + chart preloading.
-3. Then: Saved/History (makes the Save button work), Tuner (dev build), paywall (RevenueCat).
+3. Then: Tuner (dev build), paywall (RevenueCat), the song screen's More menu.
    Chords tab: ukulele shapes and more positions per chord.
 
 ## Rule: keep this file current
