@@ -15,12 +15,12 @@ import { PositionsSheet } from '@/components/song/PositionsSheet';
 import { RemoteStatus } from '@/components/song/RemoteStatus';
 import { CapoSheet, KeySheet } from '@/components/song/SettingSheets';
 import { Toolbar, type ViewMode } from '@/components/song/Toolbar';
-import { Track } from '@/components/song/Track';
+import { TRACK_CHUNK, Track } from '@/components/song/Track';
 import { type Song, getSong } from '@/demo/songs';
 import { type Chord, type Difficulty, formatChord, formatKey, transposeChord } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
 import { mainChords } from '@/song/summary';
-import { seekFakeClock, usePlaybackTime } from '@/song/usePlaybackTime';
+import { usePlayback } from '@/song/usePlayback';
 import { colors, fonts } from '@/theme';
 
 const NEXT_LEVEL: Record<Difficulty, Difficulty> = { easy: 'medium', medium: 'hard', hard: 'easy' };
@@ -47,8 +47,6 @@ function RemoteSongScreen({ videoId }: { videoId: string }) {
 
 function SongView({ song }: { song: Song }) {
   const player = useRef<YouTubePlayerHandle>(null);
-  const [playing, setPlaying] = useState(false);
-  const [rate, setRate] = useState(1);
   const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>('lane');
   const [setting, setSetting] = useState<'capo' | 'key' | null>(null);
@@ -59,14 +57,14 @@ function SongView({ song }: { song: Song }) {
 
   const chart = useChart(song, settings);
   const main = useMemo(() => mainChords(chart.sounding), [chart.sounding]);
-  const time = usePlaybackTime(player, playing, rate);
+  const playback = usePlayback(player, song.duration);
+  const { time, playing, rate, seek } = playback;
   const index = eventIndexAt(chart.shapes, time);
   const current = index >= 0 ? chart.shapes[index].chord : null;
 
-  const seek = useCallback((t: number) => {
-    player.current?.seekTo(t);
-    seekFakeClock(t);
-  }, []);
+  const { now } = playback;
+  const skip = useCallback((d: number) => seek(now() + d), [seek, now]);
+  const onPick = useCallback((name: string, i: number) => setPicks((prev) => ({ ...prev, [name]: i })), []);
   const set = (patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const sheetName = sheetChord ? formatChord(sheetChord, { key: chart.shapeKey }) : '';
 
@@ -133,18 +131,20 @@ function SongView({ song }: { song: Song }) {
               downbeats={song.downbeats}
               wave={song.wave}
               waveRate={song.waveRate}
-              time={time}
+              clock={playback.clock}
+              chunk={Math.floor(time / TRACK_CHUNK)}
+              now={playback.now}
               onSeek={seek}
             />
           </View>
           <ChordStrip
             events={chart.shapes}
             time={time}
-            playing={playing}
+            playing={playback.clock.running}
             rate={rate}
             shapeKey={chart.shapeKey}
             picks={picks}
-            onPick={(name, i) => setPicks((prev) => ({ ...prev, [name]: i }))}
+            onPick={onPick}
             positions={positions}
             onPositions={setPositions}
             onOpen={setSheetChord}
@@ -180,10 +180,12 @@ function SongView({ song }: { song: Song }) {
         playing={playing}
         rate={rate}
         muted={muted}
-        onPlaying={setPlaying}
-        onRate={setRate}
+        onPlaying={playback.setPlaying}
+        onRate={playback.setRate}
         onMuted={setMuted}
         onSeek={seek}
+        onSkip={skip}
+        onPlayerState={playback.onPlayerState}
       />
 
       <CapoSheet

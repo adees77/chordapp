@@ -1,6 +1,9 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useRef } from 'react';
+import { forwardRef, memo, useEffect, useId, useImperativeHandle, useRef } from 'react';
 
-import type { YouTubePlayerHandle, YouTubePlayerProps } from './types';
+import type { PlayerState, YouTubePlayerHandle, YouTubePlayerProps } from './types';
+
+/* YT.PlayerState codes. */
+const STATES: Record<number, PlayerState> = { 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering' };
 
 /* Minimal typing of the YouTube IFrame API we use. */
 interface YTPlayer {
@@ -33,15 +36,18 @@ function loadApi(): Promise<void> {
 }
 
 /** Web build (used for development previews): the official IFrame API without a WebView. */
-export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
-  { videoId, height, playing, rate, muted, onReady, onPlayingChange },
+export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
+  { videoId, height, playing, rate, muted, onReady, onStateChange },
   ref,
 ) {
   const elementId = `yt-${useId().replace(/:/g, '')}`;
   const player = useRef<YTPlayer | null>(null);
   const ready = useRef(false);
-  const callbacks = useRef({ onReady, onPlayingChange });
-  callbacks.current = { onReady, onPlayingChange };
+  // Latest props for the player's own callbacks (it is created once per video).
+  const latest = useRef({ onReady, onStateChange, playing, rate, muted });
+  useEffect(() => {
+    latest.current = { onReady, onStateChange, playing, rate, muted };
+  });
 
   useImperativeHandle(ref, () => ({
     getCurrentTime: async () => (ready.current ? player.current?.getCurrentTime() ?? 0 : 0),
@@ -60,12 +66,14 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
         events: {
           onReady: () => {
             ready.current = true;
-            callbacks.current.onReady?.();
+            // Apply what was asked for before the player was ready (e.g. Play pressed early).
+            const { playing: play, rate: r, muted: m } = latest.current;
+            player.current?.setPlaybackRate(r);
+            if (m) player.current?.mute();
+            if (play) player.current?.playVideo();
+            latest.current.onReady?.();
           },
-          onStateChange: (e: { data: number }) => {
-            if (e.data === 1) callbacks.current.onPlayingChange?.(true);
-            if (e.data === 2 || e.data === 0) callbacks.current.onPlayingChange?.(false);
-          },
+          onStateChange: (e: { data: number }) => latest.current.onStateChange?.(STATES[e.data] ?? 'idle'),
         },
       });
     });
@@ -98,4 +106,4 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       <div id={elementId} />
     </div>
   );
-});
+}));

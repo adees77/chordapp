@@ -26,7 +26,8 @@ levels paid. Full product plan: `PLAN.md` (in Russian).
   - `src/app/`: routes. `(tabs)/` = Browse, Listen, Saved, Chords, Tuner; `song/[id].tsx` = song screen
   - `src/music/`: music theory engine (notes, keys, chords, transpose, simplify Easy/Medium/Hard,
     capo, roman numerals, guitar voicings, finger numbers). Fully unit-tested.
-  - `src/song/`: `useChart` (settings to chart), `usePlaybackTime` (synced clock)
+  - `src/song/`: `useChart` (settings to chart), `usePlayback` (play/pause, speed, seek, clock
+    synced to the player), `clock.ts` (clock maths, unit-tested)
   - `src/components/`: `ChordDiagram`, `player/` (YouTube native + web), `song/` (Track, Toolbar,
     ChordCards, PositionsSheet, PlayerPanel, BeatGrid)
   - `src/demo/songs/*.json`: 6 real songs analysed by the engine, bundled until the backend exists
@@ -74,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (chord strip eases in; swipe a diagram for other voicings)
+Last updated: 2026-12-05 (smooth native track, seconds ruler, reliable player controls)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -87,7 +88,7 @@ Done:
   player panel (video, seek, volume, -5/+5 s, speed). Verified in the web preview.
 - Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
   (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
-  "Analyzing… N%" screen that opens the song when ready. Tests: 31 server (incl. DB) + 66 app.
+  "Analyzing… N%" screen that opens the song when ready. Tests: 31 server (incl. DB) + 69 app.
 - Song screen: track playhead in the centre. Chord strip: cards in playing order; the current card holds
   the centre and ~0.45 s before the next chord the strip eases over (one native animation) so the next
   card lands in the centre exactly as its chord starts (`stripPosition`). Swipe left/right across a
@@ -99,6 +100,12 @@ Done:
 - Capo and Key redesigned: each pill opens a sheet with a one-line explanation and a chord preview
   (Capo: shapes per fret, "Easiest" badge; Key: key name, -6..+6, back to original). With a capo on,
   a line under the toolbar says "Capo on fret 2 · play F Am · sounds G Bm".
+- Playback overhaul: one hook (`usePlayback`) owns play/pause, speed, seek and the clock. The clock
+  runs only while the player really plays (no running ahead while YouTube loads), polls correct it only
+  past 0.12 s drift, stale reports after a seek are ignored. Track moves as one native linear animation
+  (61 fps, steady 46 px/s, 300 ms catch-up on corrections). Seconds ruler on the track (tick per second,
+  m:ss label every 5 s). Bottom player: tap or drag the seek bar (knob grows, time follows the finger),
+  -5/+5 s add up on quick taps, Play/Pause reliable, Play after the end restarts.
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 

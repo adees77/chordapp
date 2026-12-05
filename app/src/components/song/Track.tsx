@@ -11,12 +11,19 @@ import {
 import Svg, { Path } from "react-native-svg";
 
 import { type ChordEvent, type Key, formatChord } from "@/music";
+import { type Clock, clockTime } from "@/song/clock";
 import { colors, fonts, radius } from "@/theme";
 
 const PX = 46; // px per second
 const PLAYHEAD = 0.5; // playhead in the middle: the current chord sits in the centre, like the strip below
-const CHUNK = 10; // seconds per rendered chunk
-const HEIGHT = 142;
+/** Seconds per rendered chunk: the track re-renders only when the window moves on by one. */
+export const TRACK_CHUNK = 10;
+const CHUNK = TRACK_CHUNK;
+const HEIGHT = 158;
+/** A running track is animated this far ahead in one go (s); playback events restart it. */
+const AHEAD = 600;
+/** A correction or seek while playing slides into place over this long instead of jumping. */
+const CATCH_UP_MS = 300;
 const WAVE_MID = 88;
 const WAVE_MAX = 60;
 
@@ -28,30 +35,49 @@ interface Props {
   downbeats: number[];
   wave: number[];
   waveRate: number;
-  time: number;
+  /** The playback clock: the track moves natively from it. */
+  clock: Clock;
+  /** floor(time / TRACK_CHUNK): which part of the song to render. */
+  chunk: number;
+  /** Current time on demand, for taps. */
+  now: () => number;
   onSeek: (t: number) => void;
 }
 
 /**
- * The song as a scrolling track: waveform, bar lines with numbers, beat dots and chord
- * names at each change, sliding under a fixed playhead. Only ~30 s around the playhead
- * is rendered; the window moves in 10 s steps.
+ * The song as a scrolling track: waveform, bar lines with numbers, beat dots, chord names at
+ * each change and a seconds ruler, sliding under a fixed playhead. Only ~30 s around the
+ * playhead is rendered; the window moves in 10 s steps.
+ *
+ * Motion: while playing, one native linear animation runs far ahead at the playback speed, so
+ * it is smooth whatever React is doing. It restarts only when the clock changes (play, pause,
+ * seek, speed, a drift correction), sliding into place over 300 ms rather than jumping.
  */
 export const Track = memo(function Track(p: Props) {
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
   const head = width * PLAYHEAD;
 
+  const { clock } = p;
   useEffect(() => {
-    Animated.timing(x, {
-      toValue: head - p.time * PX,
-      duration: 60,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    }).start();
-  }, [p.time, head, x]);
+    if (!width) return;
+    const t = clockTime(clock, Date.now());
+    const at = (s: number) => head - s * PX;
+    if (!clock.running) {
+      const settle = Animated.timing(x, { toValue: at(t), duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+      settle.start();
+      return () => settle.stop();
+    }
+    const lead = (CATCH_UP_MS / 1000) * clock.rate;
+    const run = Animated.sequence([
+      Animated.timing(x, { toValue: at(t + lead), duration: CATCH_UP_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(x, { toValue: at(t + lead + AHEAD), duration: (AHEAD / clock.rate) * 1000, easing: Easing.linear, useNativeDriver: true }),
+    ]);
+    run.start();
+    return () => run.stop();
+  }, [clock, width, head, x]);
 
-  const chunk = Math.floor(p.time / CHUNK);
+  const chunk = p.chunk;
   const from = (chunk - 1) * CHUNK;
   const to = (chunk + 2) * CHUNK;
 
@@ -82,6 +108,18 @@ export const Track = memo(function Track(p: Props) {
         </Text>,
       );
     });
+    // seconds ruler: a tick every second, a label every 5 s
+    for (let s = Math.max(0, Math.ceil(from)); s <= to; s++) {
+      const major = s % 5 === 0;
+      out.push(<View key={`s${s}`} style={[styles.secTick, major && styles.secTickMajor, { left: s * PX }]} />);
+      if (major) {
+        out.push(
+          <Text key={`l${s}`} style={[styles.secLabel, { left: s * PX + 4 }]}>
+            {`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}
+          </Text>,
+        );
+      }
+    }
     const down = new Set(p.downbeats.map((t) => t.toFixed(2)));
     p.beats.forEach((t, i) => {
       if (t < from || t > to) return;
@@ -124,7 +162,7 @@ export const Track = memo(function Track(p: Props) {
   }, [p.beats, p.downbeats, p.events, p.activeIndex, p.shapeKey, from, to]);
 
   const seek = (e: GestureResponderEvent) =>
-    p.onSeek(Math.max(0, p.time + (e.nativeEvent.locationX - head) / PX));
+    p.onSeek(Math.max(0, p.now() + (e.nativeEvent.locationX - head) / PX));
   const waveWidth = to * PX;
 
   return (
@@ -205,9 +243,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: fonts.semibold,
   },
+  secTick: {
+    position: "absolute",
+    bottom: 0,
+    width: 1,
+    height: 4,
+    backgroundColor: "#3A3A4A",
+  },
+  secTickMajor: { height: 8, backgroundColor: colors.waveIdle },
+  secLabel: {
+    position: "absolute",
+    bottom: 1,
+    color: colors.textMuted,
+    fontSize: 10,
+    fontFamily: fonts.semibold,
+  },
   beatDot: {
     position: "absolute",
-    bottom: 7,
+    bottom: 22,
     width: 3,
     height: 3,
     borderRadius: 2,
@@ -215,7 +268,7 @@ const styles = StyleSheet.create({
   },
   downDot: {
     position: "absolute",
-    bottom: 7,
+    bottom: 22,
     width: 4,
     height: 4,
     borderRadius: 2,
@@ -224,7 +277,7 @@ const styles = StyleSheet.create({
   changeLine: {
     position: "absolute",
     top: 24,
-    bottom: 22,
+    bottom: 36,
     width: 1,
     backgroundColor: "#3A3A4A",
   },

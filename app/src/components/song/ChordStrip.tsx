@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
@@ -140,41 +140,80 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
         <Animated.View style={[styles.row, { transform: [{ translateX: x }] }]}>
           {items.map((item, i) => {
             const name = formatChord(item.chord, { key: p.shapeKey });
-            const voicings = guitarVoicings(item.chord);
-            const pick = Math.min(p.picks[name] ?? 0, voicings.length - 1);
-            const on = i === index;
             return (
-              <Pressable
+              <StripCard
                 key={`${item.start}`}
-                onPress={() => p.onSeek(item.start)}
-                style={[styles.card, { width: cardW }, on && styles.cardOn, i < index && styles.cardPast]}
-                accessibilityLabel={`${name} chord at ${Math.floor(item.start)} seconds`}
-              >
-                <Text style={[styles.name, on && styles.nameOn]}>{name}</Text>
-                <VoicingSwiper voicings={voicings} pick={pick} size={size} active={on} onPick={(n) => p.onPick(name, n)} onTap={() => p.onSeek(item.start)} />
-                {p.positions ? (
-                  <Pressable onPress={() => p.onOpen(item.chord)} hitSlop={8} style={styles.count} accessibilityLabel={`Positions for ${name}`}>
-                    {voicings.length > 1 && voicings.length <= 6 ? (
-                      voicings.map((_, k) => <View key={k} style={[styles.dot, k === pick && styles.dotOn]} />)
-                    ) : (
-                      <Text style={styles.countText}>
-                        {pick + 1}/{voicings.length}
-                      </Text>
-                    )}
-                    <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
-                  </Pressable>
-                ) : null}
-                {on && (
-                  <View style={styles.progressTrack}>
-                    <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
-                  </View>
-                )}
-              </Pressable>
+                chord={item.chord}
+                start={item.start}
+                name={name}
+                width={cardW}
+                size={size}
+                pick={p.picks[name] ?? 0}
+                state={i === index ? 'on' : i < index ? 'past' : 'next'}
+                progress={i === index ? progress : 0}
+                positions={p.positions}
+                onSeek={p.onSeek}
+                onPick={p.onPick}
+                onOpen={p.onOpen}
+              />
             );
           })}
         </Animated.View>
       </View>
     </View>
+  );
+});
+
+interface CardProps {
+  chord: Chord;
+  start: number;
+  name: string;
+  width: number;
+  size: number;
+  pick: number;
+  state: 'past' | 'on' | 'next';
+  /** 0..1, only for the current card. */
+  progress: number;
+  positions: boolean;
+  onSeek: (t: number) => void;
+  onPick: (name: string, index: number) => void;
+  onOpen: (chord: Chord) => void;
+}
+
+/** One card. Memoised: while the song plays only the current card re-renders (its progress bar). */
+const StripCard = memo(function StripCard(c: CardProps) {
+  const voicings = useMemo(() => guitarVoicings(c.chord), [c.chord]);
+  const pick = Math.min(c.pick, voicings.length - 1);
+  const on = c.state === 'on';
+  const { onSeek, onPick, start, name } = c;
+  const seekHere = useCallback(() => onSeek(start), [onSeek, start]);
+  const pickHere = useCallback((n: number) => onPick(name, n), [onPick, name]);
+  return (
+    <Pressable
+      onPress={seekHere}
+      style={[styles.card, { width: c.width }, on && styles.cardOn, c.state === 'past' && styles.cardPast]}
+      accessibilityLabel={`${name} chord at ${Math.floor(start)} seconds`}
+    >
+      <Text style={[styles.name, on && styles.nameOn]}>{name}</Text>
+      <VoicingSwiper voicings={voicings} pick={pick} size={c.size} active={on} onPick={pickHere} onTap={seekHere} />
+      {c.positions ? (
+        <Pressable onPress={() => c.onOpen(c.chord)} hitSlop={8} style={styles.count} accessibilityLabel={`Positions for ${name}`}>
+          {voicings.length > 1 && voicings.length <= 6 ? (
+            voicings.map((_, k) => <View key={k} style={[styles.dot, k === pick && styles.dotOn]} />)
+          ) : (
+            <Text style={styles.countText}>
+              {pick + 1}/{voicings.length}
+            </Text>
+          )}
+          <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+      {on && (
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${c.progress * 100}%` }]} />
+        </View>
+      )}
+    </Pressable>
   );
 });
 
@@ -205,7 +244,7 @@ function useHorizontalDrag(h: { onGrant?: () => void; onMove: (dx: number) => vo
 }
 
 /** A chord diagram you can swipe left or right to see the chord's other voicings. */
-function VoicingSwiper({ voicings, pick, size, active, onPick, onTap }: {
+const VoicingSwiper = memo(function VoicingSwiper({ voicings, pick, size, active, onPick, onTap }: {
   voicings: Voicing[];
   pick: number;
   size: number;
@@ -267,7 +306,7 @@ function VoicingSwiper({ voicings, pick, size, active, onPick, onTap }: {
       </Animated.View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.border },

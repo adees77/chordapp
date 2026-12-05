@@ -1,14 +1,16 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, memo, useImperativeHandle, useRef } from 'react';
 import YoutubeIframe, { type YoutubeIframeRef } from 'react-native-youtube-iframe';
 
-import type { YouTubePlayerHandle, YouTubePlayerProps } from './types';
+import type { PlayerState, YouTubePlayerHandle, YouTubePlayerProps } from './types';
+
+const STATES: Record<string, PlayerState> = { playing: 'playing', paused: 'paused', buffering: 'buffering', ended: 'ended' };
 
 /**
  * Official YouTube IFrame player inside a WebView (iOS / Android).
  * Rules we respect (YouTube API ToS): never covered, at least 200x200, no background play.
  */
-export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
-  { videoId, height, playing, rate, muted, onReady, onPlayingChange },
+export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
+  { videoId, height, playing, rate, muted, onReady, onStateChange },
   ref,
 ) {
   const inner = useRef<YoutubeIframeRef>(null);
@@ -28,10 +30,8 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       mute={muted}
       onReady={onReady}
       initialPlayerParams={{ modestbranding: true, rel: false }}
-      onChangeState={(state: string) => {
-        if (state === 'playing') onPlayingChange?.(true);
-        if (state === 'paused' || state === 'ended') onPlayingChange?.(false);
-      }}
+      webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
+      onChangeState={(state: string) => onStateChange?.(STATES[state] ?? 'idle')}
     />
   );
-});
+}));
