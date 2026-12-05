@@ -75,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (ukulele everywhere, D-shape guitar positions)
+Last updated: 2026-12-05 (live Supabase project; app and Mac worker use it)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -131,32 +131,33 @@ Done:
   fingers; up to 5 shapes, easiest first then up the neck). Tests pin the shapes players learn first
   (C 0003, Am 2000, F 2010, G 0232, Em 0432, B♭ 3211 …). Guitar: new D-shape family (root on string 4)
   plus E-shape m7♭5 / dim7, so most chords have 3-4 positions; four-string shapes sort after full ones.
+- Live Supabase project `chordapp` (ref `mlfqjynpyzfxcilfpvoa`, us-west-2, own Supabase account/org
+  "Chordapp", free plan): anonymous sign-ins on, schema applied, limit 3/week. `app/.env` points at it
+  (publishable key); the worker on the Mac uses it via `server/.env` (secret key, owner pasted it).
+  Checked end to end: anonymous sign-in → request_analysis → worker → song opens in the app (16 s).
+  Details: docs/BACKEND.md "Live project".
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
 Not done yet / known gaps:
 - Phone fixes above, the Chords and Saved tabs, the More menu and ukulele not yet checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
 - Video is 224x126, below YouTube's 200x200 minimum player size: revisit before store release.
-- Testing from the phone on the Mac's own hotspot needs tunnels: `npx expo start --tunnel` and
-  `cloudflared tunnel --url http://localhost:54321` (its URL goes into app/.env, changes each run).
+- Phone testing: `npx expo start --tunnel` (the backend is live now, no cloudflared tunnel needed).
 - Share on the web preview does nothing in browsers without navigator.share.
 - Saved/Recent live only on the device: lost on reinstall, not synced (could move to Supabase later).
 - Other tabs (Listen, Tuner) are placeholders. 11, m11, 13, m(maj7) not offered in the Chords tab
   (no shapes of their own; on the song screen they borrow a simpler chord's shape).
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
-- Phone testing of pasted links: `app/.env` must use the Mac's LAN IP (not 127.0.0.1);
-  it changes when the Mac joins another network.
-- Backend runs only locally: no Supabase project or worker host yet (owner creates accounts).
-  Worker Docker image written but its build not yet verified.
+- Worker runs on the owner's Mac (analysis only while it is on): no worker host yet. Worker Docker
+  image written but its build not yet verified. No EAS env vars yet.
 - No YouTube search, RevenueCat webhook, chart preloading, Realtime (app polls).
 
 ## Next
 
 1. Owner checks the song screen and the new chords (Poppin and others) on the iPhone; fix what
    they report (incl. the new Capo and Key sheets).
-2. Go live: owner creates the Supabase project (enable anonymous sign-ins) and picks a worker
-   host + residential proxies; then `supabase db push`, app env vars, deploy worker
-   (docs/BACKEND.md "Going live"). Then YouTube search + chart preloading.
+2. Worker host: owner picks Modal / Fly.io / VPS and a residential proxy provider; Claude deploys the
+   Docker image with `server/.env`. Then YouTube search + chart preloading.
 3. Then: Tuner (dev build), paywall (RevenueCat).
 
 ## Rule: keep this file current

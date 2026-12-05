@@ -77,14 +77,27 @@ Tests: `.venv/bin/python -m pytest -q tests` (database tests run when the three
 To test without the limit on a real project: `update profiles set is_premium = true where id = '<user id>'`
 (or set `free_weekly_limit` to null for everyone while there are no real users).
 
-## Going live (owner's steps)
+## Live project (since 2026-12-05)
 
-1. Create a Supabase project (free tier). Authentication → enable **Anonymous sign-ins**.
-2. `supabase link --project-ref <ref>` and `supabase db push` (Claude can do this once linked).
-3. App: put the project URL and anon key in EAS env vars / `app/.env`.
-4. Worker: run the Docker image somewhere with `server/.env` (see `server/.env.example`).
-   Options: Modal (per PLAN.md), Fly.io, or a small VPS. YouTube blocks most datacenter IPs,
-   so set `YTDLP_PROXIES` (residential proxies, ~$5–20/month).
+- Supabase project **chordapp**, ref `mlfqjynpyzfxcilfpvoa`, region us-west-2, organization "Chordapp"
+  (free plan, its own Supabase account: the owner's first account already had 2 active free projects).
+- Anonymous sign-ins on. Schema = both migrations, applied through the dashboard SQL editor and recorded
+  in `supabase_migrations.schema_migrations`, so `supabase link` + `supabase db push` work for the next ones.
+- Weekly limit 3 (`settings.free_weekly_limit`). Change it in the SQL editor:
+  `update public.settings set free_weekly_limit = 5;` (null = no limit).
+- App: `app/.env` holds the project URL and the publishable key (`sb_publishable_…`, public by design).
+  The local-backend values are kept there commented out. EAS builds will need the same two values as
+  EAS env vars.
+- Worker: `server/.env` holds the URL and the secret key (`sb_secret_…`, pasted by the owner, never
+  committed). Until a host is chosen the worker runs on the owner's Mac:
+  `cd server && set -a && . ./.env && set +a && .venv/bin/python -m worker`
+  (songs are analysed only while the Mac is on).
+
+## Still to do to be fully live
+
+1. Worker host: run the Docker image with `server/.env` on Modal, Fly.io or a small VPS. YouTube blocks
+   most datacenter IPs, so set `YTDLP_PROXIES` (residential proxies, ~$5–20/month).
+2. EAS env vars for the app (URL + publishable key) when we make builds.
 
 ## Not done yet
 
