@@ -13,6 +13,7 @@ import { ChordStrip } from '@/components/song/ChordStrip';
 import { PlayerPanel } from '@/components/song/PlayerPanel';
 import { PositionsSheet } from '@/components/song/PositionsSheet';
 import { RemoteStatus } from '@/components/song/RemoteStatus';
+import { MoreSheet } from '@/components/song/MoreSheet';
 import { CapoSheet, KeySheet } from '@/components/song/SettingSheets';
 import { Toolbar, type ViewMode } from '@/components/song/Toolbar';
 import { TRACK_CHUNK, Track } from '@/components/song/Track';
@@ -21,6 +22,7 @@ import { addRecent, entryFor, isSaved, toggleSaved } from '@/library/library';
 import { updateLibrary, useLibrary } from '@/library/useLibrary';
 import { type Chord, type Difficulty, formatChord, formatKey, transposeChord } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
+import { chordSheet } from '@/song/chordSheet';
 import { mainChords } from '@/song/summary';
 import { usePlayback } from '@/song/usePlayback';
 import { colors, fonts } from '@/theme';
@@ -51,7 +53,7 @@ function SongView({ song }: { song: Song }) {
   const player = useRef<YouTubePlayerHandle>(null);
   const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>('lane');
-  const [setting, setSetting] = useState<'capo' | 'key' | null>(null);
+  const [setting, setSetting] = useState<'capo' | 'key' | 'more' | null>(null);
   const [positions, setPositions] = useState(true);
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [sheetChord, setSheetChord] = useState<Chord | null>(null);
@@ -103,7 +105,7 @@ function SongView({ song }: { song: Song }) {
         >
           <Ionicons name={saved ? 'heart' : 'heart-outline'} size={23} color={saved ? colors.accent : colors.text} />
         </Pressable>
-        <Pressable hitSlop={8} style={styles.headerBtn} accessibilityLabel="More">
+        <Pressable hitSlop={8} onPress={() => setSetting('more')} style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="More">
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
         </Pressable>
       </View>
@@ -217,6 +219,27 @@ function SongView({ song }: { song: Song }) {
         originalKey={song.key}
         transpose={settings.transpose}
         onChange={(transpose) => set({ transpose, capo: null })}
+        onClose={() => setSetting(null)}
+      />
+
+      <MoreSheet
+        visible={setting === 'more'}
+        title={song.title}
+        youtubeId={song.youtubeId}
+        sheet={() =>
+          chordSheet(
+            {
+              title: song.title,
+              artist: song.artist,
+              youtubeId: song.youtubeId,
+              soundingKey: chart.soundingKey,
+              shapeKey: chart.shapeKey,
+              capo: chart.capo,
+              meter: song.meter,
+            },
+            chart.bars,
+          )
+        }
         onClose={() => setSetting(null)}
       />
 

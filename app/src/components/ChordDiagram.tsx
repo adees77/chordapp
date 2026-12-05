@@ -2,12 +2,14 @@ import { memo } from 'react';
 import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 
 import { type Voicing, suggestFingers } from '@/music';
+import { usePrefs } from '@/storage/prefs';
 import { colors, fonts } from '@/theme';
 
 interface Props {
   voicing: Voicing;
   size?: number; // width in px
   active?: boolean;
+  /** Mirror the diagram; defaults to the app's left-handed setting. */
   leftHanded?: boolean;
   /** Show finger numbers inside the dots. */
   fingers?: boolean;
@@ -17,7 +19,9 @@ interface Props {
 const MIN_FRETS = 4;
 
 /** Guitar chord box: strings vertical (low E on the left), frets horizontal. */
-export const ChordDiagram = memo(function ChordDiagram({ voicing, size = 80, active = false, leftHanded = false, fingers = true }: Props) {
+export const ChordDiagram = memo(function ChordDiagram({ voicing, size = 80, active = false, leftHanded: leftProp, fingers = true }: Props) {
+  const prefs = usePrefs();
+  const leftHanded = leftProp ?? prefs.leftHanded;
   const strings = voicing.frets.length;
   const padL = size * 0.21;
   const padR = size * 0.07;
