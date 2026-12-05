@@ -1,0 +1,15 @@
+{
+  "cli": { "version": ">= 28.0.0", "appVersionSource": "remote" },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": { "simulator": false },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://mlfqjynpyzfxcilfpvoa.supabase.co"
+      }
+    },
+    "preview": { "distribution": "internal" },
+    "production": { "autoIncrement": true }
+  }
+}

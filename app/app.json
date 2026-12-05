@@ -10,7 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.chordapp.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "The microphone is used by the tuner and to recognise chords of a song playing near you."
+        "NSMicrophoneUsageDescription": "The microphone is used by the tuner and to recognise chords of a song playing near you.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -37,6 +38,12 @@
     "scheme": "chordapp",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7d141915-d5b2-49b3-a78f-f755510212ad"
+      }
+    },
+    "owner": "adis_shirinbek"
   }
 }
