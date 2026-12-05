@@ -1,5 +1,5 @@
 import { type Key, spellInKey, MAJOR_SCALE, NATURAL_MINOR_SCALE } from './keys';
-import { type FormatOptions, type PitchClass, formatNote, mod12, noteToPc, parseNote } from './notes';
+import { type FormatOptions, type NoteName, type PitchClass, formatNote, letterAt, mod12, noteToPc, parseNote, spellWithLetter } from './notes';
 
 export type Quality =
   | 'maj'
@@ -268,4 +268,35 @@ export function romanNumeral(chord: Chord, key: Key): string {
   if (q === 'aug') return `${base}+`;
   if (isMinorQuality(q)) return base.toLowerCase();
   return base;
+}
+
+/** Letter steps above the root and degree label for each interval (docs/MUSIC_THEORY.md, section 3). */
+const INTERVAL_DEGREE: Readonly<Record<number, [number, string]>> = {
+  0: [0, '1'],
+  2: [1, '2'],
+  3: [2, '♭3'],
+  4: [2, '3'],
+  5: [3, '4'],
+  6: [4, '♭5'],
+  7: [4, '5'],
+  8: [4, '♯5'],
+  9: [5, '6'],
+  10: [6, '♭7'],
+  11: [6, '7'],
+  14: [1, '9'],
+  17: [3, '11'],
+  21: [5, '13'],
+};
+
+/**
+ * The notes of a chord spelled from its root by degree (C dim7 = C E♭ G♭ B𝄫, F♯m7♭5 = F♯ A C E),
+ * each with its degree label.
+ */
+export function chordTones(root: NoteName, quality: Quality): { note: NoteName; degree: string }[] {
+  const rootPc = noteToPc(root);
+  return QUALITY_INTERVALS[quality].map((iv) => {
+    let [steps, degree] = INTERVAL_DEGREE[iv];
+    if (quality === 'dim7' && iv === 9) [steps, degree] = [6, '𝄫7'];
+    return { note: spellWithLetter(rootPc + iv, letterAt(root.letter, steps)), degree };
+  });
 }

@@ -1,8 +1,11 @@
 import { type Quality, QUALITY_INTERVALS, guitarVoicings, parseChord, requiredTones, voicingPitchClasses } from '..';
 
-import { suggestFingers } from '../voicings';
+import { hasGuitarShapes, suggestFingers } from '../voicings';
 
-const SHAPED: Quality[] = ['maj', 'min', '7', 'maj7', 'min7', 'sus2', 'sus4', 'dim', 'm7b5', 'aug'];
+const SHAPED: Quality[] = [
+  'maj', 'min', '7', 'maj7', 'min7', 'sus2', 'sus4', '7sus4', 'add9',
+  '6', 'min6', '9', 'maj9', 'min9', 'dim', 'dim7', 'm7b5', 'aug', '5',
+];
 
 describe('guitar voicings', () => {
   test.each(SHAPED)('every root has a correct %s voicing', (quality) => {
@@ -19,6 +22,11 @@ describe('guitar voicings', () => {
         // Playable: at most a 4-fret stretch outside the barre.
         const pressed = v.frets.filter((f): f is number => f !== null && f > 0);
         if (pressed.length) expect(Math.max(...pressed) - Math.min(...pressed)).toBeLessThanOrEqual(4);
+        // Four fingers are enough: the barre counts as one.
+        const held = v.frets.filter((f, s) => f !== null && f > 0 && !(v.barre && f === v.barre.fret && s >= v.barre.from && s <= v.barre.to));
+        expect(held.length + (v.barre ? 1 : 0)).toBeLessThanOrEqual(4);
+        // A barre never lies across a muted string.
+        if (v.barre) for (let s = v.barre.from; s <= v.barre.to; s++) expect(v.frets[s]).not.toBeNull();
       }
     }
   });
@@ -36,6 +44,10 @@ describe('guitar voicings', () => {
     expect(f.barre).toEqual({ fret: 1, from: 0, to: 5 });
     const bm = guitarVoicings(parseChord('Bm')!)[0];
     expect(bm.frets).toEqual([null, 2, 4, 4, 3, 2]);
+  });
+
+  test.each(SHAPED)('%s has shapes of its own', (quality) => {
+    expect(hasGuitarShapes(quality)).toBe(true);
   });
 
   test('extended chords fall back to a playable shape', () => {

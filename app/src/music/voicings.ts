@@ -47,6 +47,13 @@ const E_SHAPE: Partial<Record<Quality, Frets>> = {
   maj7: [0, x, 1, 1, 0, x],
   min7: [0, 2, 0, 0, 0, 0],
   sus4: [0, 2, 2, 2, 0, 0],
+  '7sus4': [0, 2, 0, 2, 0, 0],
+  '6': [0, x, 2, 1, 2, x],
+  min6: [0, 2, x, 0, 2, x],
+  add9: [0, 2, 4, 1, 0, 0],
+  '9': [0, 2, 0, 1, 0, 2],
+  maj9: [0, x, 1, 1, x, 2],
+  min9: [0, 2, 0, 0, 0, 2],
   '5': [0, 2, 2, x, x, x],
 };
 
@@ -58,23 +65,20 @@ const A_SHAPE: Partial<Record<Quality, Frets>> = {
   min7: [x, 0, 2, 0, 1, 0],
   sus2: [x, 0, 2, 2, 0, 0],
   sus4: [x, 0, 2, 2, 3, 0],
+  '7sus4': [x, 0, 2, 0, 3, 0],
+  '6': [x, 0, x, 2, 2, 2],
+  min6: [x, 0, x, 2, 1, 2],
+  add9: [x, 0, 2, 4, 2, 0],
   dim: [x, 0, 1, 2, 1, x],
+  dim7: [x, 0, 1, x, 1, 2],
   m7b5: [x, 0, 1, 0, 1, x],
-  aug: [x, 0, 3, 2, 2, 1],
+  aug: [x, 0, 3, 2, 2, x],
   '5': [x, 0, 2, 2, x, x],
 };
 
 /** Qualities without their own shape fall back to the closest one we have. */
 const FALLBACK: Partial<Record<Quality, Quality>> = {
-  dim7: 'dim',
   minmaj7: 'min',
-  '6': 'maj',
-  min6: 'min',
-  add9: 'maj',
-  '9': '7',
-  maj9: 'maj7',
-  min9: 'min7',
-  '7sus4': 'sus4',
   '11': '7',
   min11: 'min7',
   '13': '7',
@@ -91,6 +95,27 @@ function window(frets: Frets): number {
   return max <= 4 ? 1 : Math.min(...pressed);
 }
 
+/**
+ * The index finger lies across the strings from the root string up to the last one held
+ * at the root fret. It stops at a muted string (it would make it sound) and is left out
+ * when it would cover only the root.
+ */
+function barreAt(frets: Frets, r: number, from: number): Voicing['barre'] {
+  if (r <= 0) return undefined;
+  let to = from;
+  for (let s = from + 1; s < frets.length; s++) {
+    const f = frets[s];
+    if (f === null || f < r) break;
+    if (f === r) to = s;
+  }
+  return to > from ? { fret: r, from, to } : undefined;
+}
+
+/** True when the chord has real shapes of its own (no stand-in from a simpler chord). */
+export function hasGuitarShapes(quality: Quality): boolean {
+  return !!(E_SHAPE[quality] || A_SHAPE[quality] || Object.keys(OPEN).some((k) => k.endsWith(`:${quality}`)));
+}
+
 function movable(root: number, quality: Quality): Voicing[] {
   const out: Voicing[] = [];
   const shapes: [Frets | undefined, number, number][] = [
@@ -102,8 +127,7 @@ function movable(root: number, quality: Quality): Voicing[] {
     for (const r of [r0, r0 + 12]) {
       if (r > 12) continue;
       const frets = shift(shape, r);
-      const barre = r > 0 ? { fret: r, from: rootString, to: 5 } : undefined;
-      out.push({ frets, barre, baseFret: window(frets) });
+      out.push({ frets, barre: barreAt(frets, r, rootString), baseFret: window(frets) });
     }
   }
   return out;

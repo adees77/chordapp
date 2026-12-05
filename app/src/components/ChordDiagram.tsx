@@ -13,7 +13,8 @@ interface Props {
   fingers?: boolean;
 }
 
-const FRETS = 4;
+/** Frets shown: four, or more when a wide shape needs them. */
+const MIN_FRETS = 4;
 
 /** Guitar chord box: strings vertical (low E on the left), frets horizontal. */
 export const ChordDiagram = memo(function ChordDiagram({ voicing, size = 80, active = false, leftHanded = false, fingers = true }: Props) {
@@ -24,8 +25,10 @@ export const ChordDiagram = memo(function ChordDiagram({ voicing, size = 80, act
   const gw = size - padL - padR;
   const gh = size;
   const sx = gw / (strings - 1);
-  const fy = gh / FRETS;
   const base = voicing.baseFret;
+  const highest = Math.max(base, ...voicing.frets.filter((f): f is number => f !== null && f > 0));
+  const FRETS = Math.max(MIN_FRETS, highest - base + 1);
+  const fy = gh / FRETS;
   const ink = active ? colors.accent : colors.text;
   const r = sx * 0.4;
   const xOf = (i: number) => padL + (leftHanded ? strings - 1 - i : i) * sx;

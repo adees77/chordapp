@@ -1,7 +1,7 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ChordDiagram } from '@/components/ChordDiagram';
-import { type Chord, type Key, QUALITY_INTERVALS, formatChord, formatNote, guitarVoicings, spellInKey } from '@/music';
+import { type Chord, type Key, type Voicing, QUALITY_INTERVALS, formatChord, formatNote, guitarVoicings, spellInKey } from '@/music';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -12,9 +12,11 @@ interface Props {
   onClose: () => void;
 }
 
-function positionLabel(baseFret: number, barre: boolean, index: number) {
-  if (index === 0 && baseFret === 1) return 'Open';
-  const n = baseFret;
+/** "Open" for first-position shapes that ring open strings, otherwise the fret it starts at. */
+export function positionLabel(v: Voicing) {
+  if (v.baseFret === 1 && v.frets.includes(0)) return 'Open';
+  const n = v.baseFret;
+  const barre = !!v.barre;
   const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
   return `${n}${suffix} fret${barre ? ' · barre' : ''}`;
 }
@@ -46,7 +48,7 @@ export function PositionsSheet({ chord, shapeKey, pick, onPick, onClose }: Props
               style={[styles.cell, i === pick && styles.cellOn]}
             >
               <ChordDiagram voicing={v} size={110} active={i === pick} />
-              <Text style={[styles.caption, i === pick && styles.captionOn]}>{positionLabel(v.baseFret, !!v.barre, i)}</Text>
+              <Text style={[styles.caption, i === pick && styles.captionOn]}>{positionLabel(v)}</Text>
             </Pressable>
           ))}
         </ScrollView>

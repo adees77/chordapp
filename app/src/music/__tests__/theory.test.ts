@@ -9,6 +9,8 @@ import {
   keyScale,
   keySignature,
   formatNote,
+  chordTones,
+  QUALITY_INTERVALS,
   parseChord,
   parseNote,
   romanNumeral,
@@ -243,3 +245,20 @@ describe('key estimation', () => {
 function fmt2(ch: ReturnType<typeof parseChord>) {
   return formatChord(ch);
 }
+
+describe('chord tones', () => {
+  const names = (root: string, q: Parameters<typeof chordTones>[1]) =>
+    chordTones(parseNote(root)!, q).map((t) => `${formatNote(t.note)}:${t.degree}`).join(' ');
+  test('spells by degree, not by the nearest key', () => {
+    expect(names('F#', 'm7b5')).toBe('F♯:1 A:♭3 C:♭5 E:♭7');
+    expect(names('C', 'dim7')).toBe('C:1 E♭:♭3 G♭:♭5 B𝄫:𝄫7');
+    expect(names('C', 'aug')).toBe('C:1 E:3 G♯:♯5');
+    expect(names('Eb', '9')).toBe('E♭:1 G:3 B♭:5 D♭:♭7 F:9');
+    expect(names('A', 'min6')).toBe('A:1 C:♭3 E:5 F♯:6');
+  });
+  test('every quality has a degree for each interval', () => {
+    for (const q of Object.keys(QUALITY_INTERVALS) as (keyof typeof QUALITY_INTERVALS)[]) {
+      expect(chordTones(parseNote('C')!, q).every((t) => t.degree.length > 0)).toBe(true);
+    }
+  });
+});
