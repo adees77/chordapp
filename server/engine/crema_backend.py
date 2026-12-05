@@ -1,8 +1,9 @@
 """CREMA chord backend (McFee & Bello, ISMIR 2017; ISC licence, weights included).
 
 CREMA needs an older TensorFlow/Keras stack, so it runs in its own virtualenv and
-we call it as a subprocess. Its frame-level output is mapped to our vocabulary
-and then goes through the same beat sync and post-processing as the native recogniser.
+we call it as a subprocess. It returns frame-level probabilities; crema_decode turns them
+into one chord per beat, which then goes through the same post-processing as the native
+recogniser.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .crema_decode import Posteriors
 from .theory import NOTE_NAMES, ChordLabel
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
@@ -83,15 +85,16 @@ class CremaServer:
     def alive(self) -> bool:
         return self.proc.poll() is None
 
-    def run(self, path: str) -> list[dict]:
+    def run(self, path: str) -> Posteriors:
         with self.lock, tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "crema.json"
+            out = Path(tmp) / "crema.npz"
             self.proc.stdin.write(json.dumps({"path": str(path), "out": str(out)}) + "\n")
             self.proc.stdin.flush()
             reply = json.loads(self._readline())
             if not reply.get("ok"):
                 raise RuntimeError(f"CREMA failed: {reply.get('error')}")
-            return json.loads(out.read_text())
+            with np.load(out) as z:
+                return Posteriors(z["chord_tag"], z["chord_bass"], [str(c) for c in z["classes"]], float(z["hop"]))
 
 
 _server: CremaServer | None = None
@@ -107,7 +110,7 @@ def server() -> CremaServer:
         return _server
 
 
-def run(path: str) -> list[dict]:
+def run(path: str) -> Posteriors:
     srv = server()
     try:
         return srv.run(path)
@@ -115,24 +118,3 @@ def run(path: str) -> list[dict]:
         if srv.alive():
             raise
         return server().run(path)  # the process crashed: one retry in a fresh one
-
-
-def beat_labels(events: list[dict], bounds: np.ndarray) -> tuple[list[ChordLabel | None], np.ndarray]:
-    """For each beat segment [bounds[i], bounds[i+1]) take the CREMA chord that overlaps it most."""
-    labels: list[ChordLabel | None] = []
-    conf = np.zeros(len(bounds) - 1)
-    j = 0
-    for i in range(len(bounds) - 1):
-        a, b = bounds[i], bounds[i + 1]
-        while j < len(events) and events[j]["end"] <= a:
-            j += 1
-        best, best_overlap, best_conf = None, 0.0, 0.0
-        k = j
-        while k < len(events) and events[k]["start"] < b:
-            overlap = min(b, events[k]["end"]) - max(a, events[k]["start"])
-            if overlap > best_overlap:
-                best, best_overlap, best_conf = events[k]["label"], overlap, events[k]["confidence"]
-            k += 1
-        labels.append(parse_harte(best) if best else None)
-        conf[i] = best_conf
-    return labels, conf

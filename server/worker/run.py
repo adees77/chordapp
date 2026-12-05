@@ -14,7 +14,7 @@ from .fetch import PermanentError, TransientError, song_meta
 
 log = logging.getLogger("worker")
 
-MODEL_VERSION = "v1"
+MODEL_VERSION = "v2"  # v2: beat-level CREMA decoding (engine/crema_decode.py)
 
 # Progress the app shows: fetching 5-28 (download), analysing 30-95 (time based, the engine has no callbacks).
 TYPICAL_ANALYSIS_SECONDS = 8.0

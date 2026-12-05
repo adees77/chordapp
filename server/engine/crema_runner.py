@@ -2,8 +2,13 @@
 
 Kept dependency-free from the rest of the engine so it can run in that older stack.
 
-    .venv-crema/bin/python engine/crema_runner.py song.m4a chords.json   # one file
-    .venv-crema/bin/python engine/crema_runner.py --serve                # many files
+    .venv-crema/bin/python engine/crema_runner.py song.m4a post.npz   # one file
+    .venv-crema/bin/python engine/crema_runner.py --serve            # many files
+
+Output: CREMA's frame-level probabilities, not its decoded chords. CREMA's own decoder
+smooths away one-beat chords (a Bm-Bm-Bm-G bar comes out as Bm); engine/crema_decode.py
+decodes them per beat instead. The .npz holds chord_tag (frames x classes), chord_bass
+(frames x 13), classes and hop (seconds per frame).
 
 Loading TensorFlow and the model takes ~10 s, predicting a song ~1 s, so a long-running
 worker uses --serve: one JSON request per line on stdin ({"path", "out"}), one JSON reply
@@ -29,13 +34,15 @@ def decode(path: str) -> np.ndarray:
 
 
 def predict(model, path: str, out_path: str) -> None:
-    ann = model.predict(y=decode(path), sr=SR)
-    out = [
-        {"start": float(o.time), "end": float(o.time + o.duration), "label": o.value, "confidence": float(o.confidence or 0)}
-        for o in ann.data
-    ]
-    with open(out_path, "w") as f:
-        json.dump(out, f)
+    out = {k: v[0] if v.ndim == 3 else v for k, v in model.outputs(y=decode(path), sr=SR).items()}
+    tag = model.pump["chord_tag"]  # class names and hop
+    np.savez(
+        out_path,
+        chord_tag=out["chord_tag"].astype(np.float32),
+        chord_bass=out["chord_bass"].astype(np.float32),
+        classes=np.array(tag.encoder.classes_),
+        hop=np.float64(tag.hop_length / tag.sr),
+    )
 
 
 def serve() -> None:
@@ -61,7 +68,6 @@ def main() -> None:
         return serve()
     from crema.models.chord import ChordModel  # noqa: PLC0415
 
-    # TensorFlow prints progress to stdout, so the result goes to a file.
     predict(ChordModel(), sys.argv[1], sys.argv[2])
 
 

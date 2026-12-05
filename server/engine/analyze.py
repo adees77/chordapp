@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import crema_backend
+from . import crema_backend, crema_decode
 from . import postprocess as pp
 from .beats import track_beats, warm_beats
 from .features import SR, WAVE_RATE, compute_features, light_features, load_audio, sync_to_beats, waveform
@@ -17,10 +17,12 @@ ENGINE_VERSION = "native-0.1"
 VOCAB = build_vocabulary()
 
 
-def _recognise(feat, beats: np.ndarray, crema_events: list[dict] | None) -> tuple[list[pp.Segment], np.ndarray]:
+def _recognise(feat, grid, crema: crema_decode.Posteriors | None) -> tuple[list[pp.Segment], np.ndarray]:
+    beats = grid.beats
     times, treble, bass, energy = sync_to_beats(feat, beats)
-    if crema_events is not None:
-        labels, confidence = crema_backend.beat_labels(crema_events, times)
+    if crema is not None:
+        labels, confidence = crema_decode.decode(crema, times, grid.downbeats, grid.beats_per_bar,
+                                                 crema_backend.parse_harte)
         return pp.to_segments(times, labels, confidence), bass
 
     beat_seconds = float(np.median(np.diff(beats))) if len(beats) > 1 else 0.6
@@ -48,8 +50,8 @@ def analyze_file(path: str, backend: str = "auto") -> dict:
         beats_job = pool.submit(track_beats, path, y, SR)
         feat = light_features(y) if use_crema else compute_features(y)
         grid = beats_job.result()
-        crema_events = crema_job.result() if crema_job else None
-    segs, bass = _recognise(feat, grid.beats, crema_events)
+        crema = crema_job.result() if crema_job else None
+    segs, bass = _recognise(feat, grid, crema)
 
     if grid.backend == "librosa":
         # The fallback tracker often locks onto double tempo on slow songs. Chords that
@@ -58,7 +60,7 @@ def analyze_file(path: str, backend: str = "auto") -> dict:
         if chord_beats and grid.bpm > 110 and np.median(chord_beats) >= 8:
             grid.beats = grid.beats[::2]
             grid.bpm /= 2
-            segs, bass = _recognise(feat, grid.beats, crema_events)
+            segs, bass = _recognise(feat, grid, crema)
         grid.downbeats = pp.downbeats_from_changes(segs, grid.beats, grid.beats_per_bar)
 
     key = pp.estimate_key(segs)
@@ -80,7 +82,7 @@ def analyze_file(path: str, backend: str = "auto") -> dict:
         "chords": [_segment_json(s) for s in segs],
         "loop": loop,
         "wave": {"rate": WAVE_RATE, "values": waveform(y)},
-        "engine": f"{'crema-0.2' if use_crema else ENGINE_VERSION}+{grid.backend}",
+        "engine": f"{'crema-0.3' if use_crema else ENGINE_VERSION}+{grid.backend}",
     }
 
 

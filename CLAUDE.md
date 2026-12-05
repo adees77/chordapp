@@ -36,6 +36,8 @@ levels paid. Full product plan: `PLAN.md` (in Russian).
 - `server/`: Python chord engine (`python -m engine <file> --json`) and `worker/` (`python -m worker`, Dockerfile)
   - CREMA (ISC licence) is the primary recogniser, run in `.venv-crema` (Python 3.10, TF);
     our native HPSS+chroma+HMM recogniser is the fallback. Beats: Beat This! (MIT).
+  - CREMA gives frame probabilities; `engine/crema_decode.py` decodes them per beat (bar repetition,
+    change cost, bar-pattern prior). Evaluation numbers: docs/CHORD_ENGINE.md section 10.
   - Output: key, bpm, timeSignature, beats, downbeats, chords, loop, `wave` (loudness, 10/s)
 - `docs/BACKEND.md`: backend flow, limits, local run, going live.
 - `docs/CHORD_ENGINE.md`: pipeline, licences, quality numbers. `docs/MUSIC_THEORY.md`: theory rules.
@@ -72,7 +74,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (no song limit in local dev)
+Last updated: 2026-12-05 (beat-level chord decoding: short chords in loops)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -85,9 +87,11 @@ Done:
   player panel (video, seek, volume, -5/+5 s, speed). Verified in the web preview.
 - Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
   (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
-  "Analyzing… N%" screen that opens the song when ready. Tests: 23 server (incl. DB) + 60 app.
+  "Analyzing… N%" screen that opens the song when ready. Tests: 31 server (incl. DB) + 60 app.
 - Song screen: track playhead in the centre. Chord strip: cards follow playback in playing order, current chord centred
   with a progress bar, past dimmed; tap a card to jump there; manual scroll pauses following 2.5 s.
+- Chords on loop-based songs: one-beat chords no longer vanish (Yeat "Poppin": G found in 35 of 36
+  bars, was 22), Beatles accuracy 0.890 -> 0.897. Local DB songs re-analysed (model_version v2).
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
@@ -104,7 +108,8 @@ Not done yet / known gaps:
 
 ## Next
 
-1. Owner checks the song screen on the iPhone; fix what they report. Owner found Capo/Key
+1. Owner checks the song screen and the new chords (Poppin and others) on the iPhone; fix what
+   they report. Owner found Capo/Key
    controls unclear: explain or redesign them next.
 2. Go live: owner creates the Supabase project (enable anonymous sign-ins) and picks a worker
    host + residential proxies; then `supabase db push`, app env vars, deploy worker

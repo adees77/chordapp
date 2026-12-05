@@ -42,10 +42,10 @@ JOB = {"id": "j1", "video_id": "abcdefghijk", "attempts": 1}
 
 def test_success_stores_result_and_deletes_audio():
     api, fetcher = FakeApi(), FakeFetcher()
-    state = process_job(JOB, api, fetcher, lambda path: {"engine": "crema-0.2+beat_this", "duration": 199.5, "chords": []})
+    state = process_job(JOB, api, fetcher, lambda path: {"engine": "crema-0.3+beat_this", "duration": 199.5, "chords": []})
     assert state == "done"
     kind, song, data, engine, version = api.calls[-1]
-    assert kind == "complete" and engine == "crema-0.2+beat_this" and version == "v1"
+    assert kind == "complete" and engine == "crema-0.3+beat_this" and version == "v2"
     assert song == {"title": "Song", "artist": "Artist", "duration": 200, "thumb_url": "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"}
     assert not fetcher.downloaded[0].exists()
     progress = [c[2] for c in api.calls if c[0] == "progress"]

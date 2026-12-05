@@ -154,3 +154,40 @@ Operational notes:
   with both environments.
 - ~20 s of CPU per song plus ~5 s TensorFlow start-up; acceptable with the per-song cache.
 - Downloading from YouTube worked from a residential IP; the server will need proxies (PLAN.md risk 1).
+
+## 10. Beat-level decoding of CREMA (December 2026)
+
+**Problem.** On loop-based songs CREMA's own decoder drops one-beat chords. Yeat – "Poppin" loops
+Bm (3 beats) + G (1 beat) every bar; the app showed Bm for 10–12 s at a time and then a sudden G.
+CREMA's frame probabilities do contain the G; its frame-level Viterbi smooths it away.
+
+**Now.** `crema_runner.py` returns CREMA's frame probabilities (`chord_tag`, `chord_bass`), and
+`engine/crema_decode.py` decodes them on our beat grid:
+1. geometric mean of the frames inside each beat;
+2. each bar averaged with the bars most similar to it (cosine ≥ 0.8, up to 8), beat by beat;
+3. Viterbi over beats with a fixed cost per chord change (0.3);
+4. bar-pattern prior: a bar may take a pattern that other bars have when that costs little
+   evidence, frequent patterns get a bonus of 0.5 · log(count) (fixes a quiet intro where the
+   G is faint in every bar);
+5. slash chord only when the bass note is ≥ 1.5× as likely as the root (no Bm ↔ Bm/F# flicker).
+
+**Measured** (same audio, production code before → after):
+
+| | before | after |
+|---|---|---|
+| 9 Beatles songs vs Isophonics, majmin | 0.890 | 0.897 |
+| sevenths | 0.809 | 0.815 |
+| triads with inversions | 0.840 | 0.847 |
+| segmentation | 0.815 | 0.819 |
+| "Poppin", bars 0–115 s with the G (of ~36), 50 kbps audio | 22 | 35 |
+| "Poppin", 130 kbps audio | 26 | 36 |
+| 6 real songs, coverage (section 9) | 0.899 | 0.899 |
+
+CREMA was trained on Isophonics, so the Beatles numbers are optimistic in absolute terms; the
+before/after difference is what counts. Norwegian Wood (3/4 at 176 bpm) loses some
+segmentation to the bar prior; its segmentation was already poor (0.49).
+
+**Tried and rejected:** Demucs (MIT) to strip vocals and drums first: 250 s per song on CPU and
+worse chords; frame-level recurrence smoothing (Cho & Bello) on pitch features: −2 points majmin;
+half-beat grid: no gain. No free commercial-friendly chord API exists; the commercial ones
+(Chordify, Chord ai) have no public API.
