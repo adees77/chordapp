@@ -173,18 +173,28 @@ describe('difficulty levels', () => {
     expect(fmt2(simplifyChord(c('F#m7b5/C'), 'hard'))).toBe('F♯m7♭5/C');
   });
 
-  test('timeline merges equal neighbours and chords shorter than a beat', () => {
+  test('timeline merges equal neighbours and slivers shorter than half a beat', () => {
     const ev: ChordEvent[] = [
       { start: 0, end: 2, chord: c('Am7') },
       { start: 2, end: 4, chord: c('Am') },
-      { start: 4, end: 4.3, chord: c('G') }, // passing chord, shorter than a beat
-      { start: 4.3, end: 6, chord: c('Fmaj7') },
+      { start: 4, end: 4.2, chord: c('G') }, // sliver, under half a beat
+      { start: 4.2, end: 6, chord: c('Fmaj7') },
     ];
     const easy = simplifyTimeline(ev, 'easy', { beatDuration: 0.5 });
     expect(easy.map((e) => [e.start, e.end, fmt2(e.chord)])).toEqual([
-      [0, 4.3, 'Am'],
-      [4.3, 6, 'F'],
+      [0, 4.2, 'Am'],
+      [4.2, 6, 'F'],
     ]);
+  });
+
+  test('a one-beat chord a little shorter than the average beat stays (Bm-Bm-Bm-G loop)', () => {
+    const ev: ChordEvent[] = [
+      { start: 0, end: 2.46, chord: c('Bm') },
+      { start: 2.46, end: 3.24, chord: c('G') }, // 0.78 s, average beat 0.82 s
+      { start: 3.24, end: 5.7, chord: c('Bm') },
+    ];
+    const easy = simplifyTimeline(ev, 'easy', { beatDuration: 0.82 });
+    expect(easy.map((e) => fmt2(e.chord))).toEqual(['Bm', 'G', 'Bm']);
   });
 });
 

@@ -128,7 +128,7 @@ export function mergeShort(events: readonly ChordEvent[], minDuration: number): 
 
 export interface SimplifyOptions {
   key?: Key | null;
-  /** Length of one beat in seconds; chords shorter than this are merged. */
+  /** Length of one beat in seconds; chords shorter than half of it are merged. */
   beatDuration?: number;
 }
 
@@ -141,7 +141,9 @@ export function simplifyTimeline(
   const mapped = events.map((e) => ({ ...e, chord: simplifyChord(e.chord, level, opts.key) }));
   const merged = mergeEqual(mapped);
   if (level === 'hard' || !opts.beatDuration) return merged;
-  return mergeShort(merged, opts.beatDuration);
+  // Half a beat, not a whole one: the engine already snaps chords to beats, and a one-beat chord
+  // (the G in a Bm-Bm-Bm-G loop) is often a little shorter than the average beat 60/bpm.
+  return mergeShort(merged, opts.beatDuration / 2);
 }
 
 export function transposeTimeline(events: readonly ChordEvent[], semitones: number): ChordEvent[] {
