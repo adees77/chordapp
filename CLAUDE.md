@@ -75,7 +75,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (smooth native track, seconds ruler, reliable player controls)
+Last updated: 2026-12-05 (phone fixes: Play drives the video, chord names on track, no swipe-back)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -106,11 +106,20 @@ Done:
   (61 fps, steady 46 px/s, 300 ms catch-up on corrections). Seconds ruler on the track (tick per second,
   m:ss label every 5 s). Bottom player: tap or drag the seek bar (knob grows, time follows the finger),
   -5/+5 s add up on quick taps, Play/Pause reliable, Play after the end restarts.
+- Phone fixes after the owner's iPhone test: our Play drives the video (iOS blocks unmuted start
+  without a tap inside the WebView, so it falls back to a muted start and unmutes once playing);
+  YouTube's controls hidden and the video ignores taps (our transport only); swipe-back disabled
+  on the song screen (it stole the seek bar); chord names on the track were squeezed to 0 px on iOS
+  (1 px wide layer); strip following recovers from interrupted glides/drags; bigger chord cards
+  (104), smaller video (224 px wide).
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
 Not done yet / known gaps:
-- Song screen not yet checked on the iPhone by the owner.
+- Phone fixes above not yet re-checked on the iPhone (no simulator: the Mac has 8 GB RAM, ~2 GB disk).
+- Video is 224x126, below YouTube's 200x200 minimum player size: revisit before store release.
+- Testing from the phone on the Mac's own hotspot needs tunnels: `npx expo start --tunnel` and
+  `cloudflared tunnel --url http://localhost:54321` (its URL goes into app/.env, changes each run).
 - Header buttons Save and More do nothing. Ukulele only in mockups.
 - Other tabs (Listen, Saved, Chords dictionary, Tuner) are placeholders.
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.

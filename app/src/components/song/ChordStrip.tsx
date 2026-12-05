@@ -27,6 +27,8 @@ interface Props {
 const GAP = 8;
 /** After the user scrolls the strip by hand, wait this long before following playback again. */
 const RESUME_MS = 2500;
+/** A drag with no move for this long is treated as over (a touch iOS cancelled without telling us). */
+const STALE_DRAG_MS = 1500;
 
 /**
  * The song's chords in playing order. The current card holds the centre; just before the next
@@ -36,7 +38,7 @@ const RESUME_MS = 2500;
  * Tap a card to jump there.
  */
 export const ChordStrip = memo(function ChordStrip(p: Props) {
-  const size = p.size ?? 80;
+  const size = p.size ?? 104;
   const cardW = size + 18;
   const pitch = cardW + GAP;
   const items = useMemo(() => stripItems(p.events), [p.events]);
@@ -54,6 +56,7 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
   const [x] = useState(() => new Animated.Value(0));
   const pos = useRef(0); // last value of x, kept in step by a listener
   const dragging = useRef(false);
+  const lastMove = useRef(0);
   const userUntil = useRef(0);
   const resume = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [follow, setFollow] = useState(0); // bumped when following resumes after a drag
@@ -73,6 +76,7 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
   const glidingTo = useRef<number | null>(null);
   const { playing, rate, time } = p;
   useEffect(() => {
+    if (dragging.current && Date.now() - lastMove.current > STALE_DRAG_MS) dragging.current = false;
     if (!width || dragging.current || Date.now() < userUntil.current) return;
     const back = resumed.current !== follow;
     resumed.current = follow;
@@ -84,7 +88,10 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
         duration: Math.max(((items[dest].start - time) / Math.max(rate, 0.1)) * 1000, 16),
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
-      }).start();
+      }).start(({ finished }) => {
+        // interrupted (a re-render, a drag): let the next update start it again
+        if (!finished && glidingTo.current === dest) glidingTo.current = null;
+      });
       return;
     }
     glidingTo.current = null;
@@ -105,9 +112,13 @@ export const ChordStrip = memo(function ChordStrip(p: Props) {
       glidingTo.current = null;
       base.current = pos.current;
       dragging.current = true;
+      lastMove.current = Date.now();
       clearTimeout(resume.current);
     },
-    onMove: (dx) => x.setValue(Math.min(Math.max(base.current + dx, minX - side), side + side)),
+    onMove: (dx) => {
+      lastMove.current = Date.now();
+      x.setValue(Math.min(Math.max(base.current + dx, minX - side), side + side));
+    },
     onEnd: () => {
       dragging.current = false;
       userUntil.current = Date.now() + RESUME_MS;
@@ -329,7 +340,7 @@ const styles = StyleSheet.create({
   },
   cardOn: { backgroundColor: colors.surfaceRaised, borderColor: colors.accent },
   cardPast: { opacity: 0.45 },
-  name: { color: colors.text, fontSize: 21, fontFamily: fonts.extrabold },
+  name: { color: colors.text, fontSize: 25, fontFamily: fonts.extrabold },
   nameOn: { color: colors.accent },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, minHeight: 15 },
   countText: { color: colors.textMuted, fontSize: 11, fontFamily: fonts.semibold },

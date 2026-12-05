@@ -62,7 +62,7 @@ export const YouTubePlayer = memo(forwardRef<YouTubePlayerHandle, YouTubePlayerP
         videoId,
         width: '100%',
         height: String(height),
-        playerVars: { modestbranding: 1, rel: 0, playsinline: 1 },
+        playerVars: { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1, rel: 0, playsinline: 1 },
         events: {
           onReady: () => {
             ready.current = true;

@@ -20,7 +20,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="song/[id]" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="song/[id]" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
       </Stack>
     </>
   );

@@ -7,7 +7,7 @@ import { type Clock, STOPPED, applyPoll, clockTime, pollAfterSeek } from './cloc
 const POLL_MS = 250;
 const TICK_MS = 40;
 /** After our own play/seek, a "paused" from the player within this time is not the user pausing. */
-const OWN_COMMAND_MS = 1200;
+const OWN_COMMAND_MS = 3000;
 
 /**
  * Dev-only: on web, `?clock=1` runs the clock from Play/Pause alone, without waiting for the

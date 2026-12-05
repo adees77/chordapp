@@ -7,7 +7,7 @@ import type { PlayerState, YouTubePlayerHandle } from '@/components/player/types
 import { colors, fonts, radius } from '@/theme';
 
 const RATES = [1, 1.25, 1.5, 0.5, 0.75];
-const VIDEO_W = 296;
+const VIDEO_W = 224;
 const VIDEO_H = (VIDEO_W * 9) / 16;
 
 interface Props {

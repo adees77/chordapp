@@ -176,7 +176,7 @@ export const Track = memo(function Track(p: Props) {
         accessibilityLabel="Chord track, tap to seek"
       >
         <Animated.View
-          style={[styles.layer, { transform: [{ translateX: x }] }]}
+          style={[styles.layer, { width: waveWidth, transform: [{ translateX: x }] }]}
         >
           <Svg
             width={waveWidth}
@@ -190,7 +190,7 @@ export const Track = memo(function Track(p: Props) {
         {/* played part: the same waveform in the accent colour, clipped at the playhead */}
         <View pointerEvents="none" style={[styles.played, { width: head }]}>
           <Animated.View
-            style={[styles.layer, { transform: [{ translateX: x }] }]}
+            style={[styles.layer, { width: waveWidth, transform: [{ translateX: x }] }]}
           >
             <Svg
               width={waveWidth}
@@ -221,7 +221,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  layer: { position: "absolute", top: 0, bottom: 0, left: 0, width: 1 },
+  // As wide as the rendered part: on iOS an absolutely placed label can't be wider than the
+  // room its parent leaves it, so a 1 px layer squeezed the chord names to nothing.
+  layer: { position: "absolute", top: 0, bottom: 0, left: 0 },
   played: {
     position: "absolute",
     top: 0,
