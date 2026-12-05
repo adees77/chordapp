@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SONGS, type Song } from '@/demo/songs';
 import { formatChord, formatKey } from '@/music';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, fonts } from '@/theme';
 
 export default function Browse() {
   return (
@@ -67,7 +67,7 @@ function SongRow({ song }: { song: Song }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space(5), paddingBottom: space(10) },
-  title: { color: colors.text, fontSize: 34, fontWeight: '800', marginTop: space(4), marginBottom: space(4) },
+  title: { color: colors.text, fontSize: 34, fontFamily: fonts.extrabold, marginTop: space(4), marginBottom: space(4) },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   searchText: { color: colors.textMuted, fontSize: 15 },
-  section: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: space(7), marginBottom: space(3) },
+  section: { color: colors.text, fontSize: 20, fontFamily: fonts.extrabold, marginTop: space(7), marginBottom: space(3) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -96,9 +96,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  thumbText: { color: colors.accent, fontWeight: '800', fontSize: 16 },
+  thumbText: { color: colors.accent, fontFamily: fonts.extrabold, fontSize: 16 },
   rowText: { flex: 1 },
-  songTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  songTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
   artist: { color: colors.textMuted, fontSize: 13, marginTop: 1 },
-  chords: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4, opacity: 0.8 },
+  chords: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold, marginTop: 4, opacity: 0.8 },
 });

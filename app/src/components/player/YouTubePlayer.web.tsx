@@ -9,6 +9,8 @@ interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
   setPlaybackRate(r: number): void;
+  mute(): void;
+  unMute(): void;
   destroy(): void;
 }
 declare global {
@@ -32,7 +34,7 @@ function loadApi(): Promise<void> {
 
 /** Web build (used for development previews): the official IFrame API without a WebView. */
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
-  { videoId, height, playing, rate, onReady, onPlayingChange },
+  { videoId, height, playing, rate, muted, onReady, onPlayingChange },
   ref,
 ) {
   const elementId = `yt-${useId().replace(/:/g, '')}`;
@@ -84,6 +86,12 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
   useEffect(() => {
     if (ready.current) player.current?.setPlaybackRate(rate);
   }, [rate]);
+
+  useEffect(() => {
+    if (!ready.current) return;
+    if (muted) player.current?.mute();
+    else player.current?.unMute();
+  }, [muted]);
 
   return (
     <div style={{ width: '100%', height }}>

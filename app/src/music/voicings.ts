@@ -145,3 +145,26 @@ export function requiredTones(root: number, quality: Quality): number[] {
   const ivs = QUALITY_INTERVALS[quality];
   return ivs.filter((iv) => !(iv === 7 && ivs.length > 3)).map((iv) => mod12(root + iv));
 }
+
+/**
+ * Finger numbers per string (1 = index … 4 = pinky, null = none) by the usual rule:
+ * a barre takes the index finger, then the remaining notes get the next fingers from
+ * the lowest fret up, low string first on the same fret.
+ */
+export function suggestFingers(v: Voicing): (number | null)[] {
+  const out: (number | null)[] = v.frets.map(() => null);
+  let next = 1;
+  if (v.barre) {
+    for (let s = v.barre.from; s <= v.barre.to; s++) if (v.frets[s] === v.barre.fret) out[s] = 1;
+    next = 2;
+  }
+  const notes = v.frets
+    .map((f, s) => ({ f, s }))
+    .filter((n): n is { f: number; s: number } => n.f !== null && n.f > 0 && out[n.s] === null)
+    .sort((a, b) => a.f - b.f || a.s - b.s);
+  for (const n of notes) {
+    if (next > 4) break;
+    out[n.s] = next++;
+  }
+  return out;
+}

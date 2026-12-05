@@ -1,23 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { YouTubePlayer } from '@/components/player/YouTubePlayer';
 import type { YouTubePlayerHandle } from '@/components/player/types';
 import { BeatGrid } from '@/components/song/BeatGrid';
-import { ChordLane } from '@/components/song/ChordLane';
-import { Controls, type ViewMode } from '@/components/song/Controls';
-import { DiagramStrip } from '@/components/song/DiagramStrip';
-import { NowNext } from '@/components/song/NowNext';
-import { getSong } from '@/demo/songs';
-import { type Difficulty, formatKey } from '@/music';
+import { ChordCards } from '@/components/song/ChordCards';
+import { PlayerPanel } from '@/components/song/PlayerPanel';
+import { PositionsSheet } from '@/components/song/PositionsSheet';
+import { KeyStepper, Toolbar, type ViewMode } from '@/components/song/Toolbar';
+import { Track } from '@/components/song/Track';
+import { type Song, getSong } from '@/demo/songs';
+import { type Chord, type Difficulty, formatChord, formatKey } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
 import { usePlaybackTime } from '@/song/usePlaybackTime';
-import { colors, radius, space } from '@/theme';
+import { colors, fonts } from '@/theme';
 
-const MAX_PLAYER_WIDTH = 520;
+const NEXT_LEVEL: Record<Difficulty, Difficulty> = { easy: 'medium', medium: 'hard', hard: 'easy' };
 
 export default function SongScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,108 +29,139 @@ export default function SongScreen() {
       </SafeAreaView>
     );
   }
-  return <SongView songId={song.id} />;
+  return <SongView song={song} />;
 }
 
-function SongView({ songId }: { songId: string }) {
-  const song = getSong(songId)!;
-  const { width } = useWindowDimensions();
-  const playerWidth = Math.min(width - space(8), MAX_PLAYER_WIDTH);
-
+function SongView({ song }: { song: Song }) {
   const player = useRef<YouTubePlayerHandle>(null);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
+  const [muted, setMuted] = useState(false);
   const [view, setView] = useState<ViewMode>('lane');
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [positions, setPositions] = useState(true);
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const [sheetChord, setSheetChord] = useState<Chord | null>(null);
   const [settings, setSettings] = useState<ChartSettings>({ level: 'easy', transpose: 0, capo: null });
 
   const chart = useChart(song, settings);
   const time = usePlaybackTime(player, playing, rate);
-
   const index = eventIndexAt(chart.shapes, time);
   const current = index >= 0 ? chart.shapes[index].chord : null;
-  const next = useMemo(() => {
-    for (let i = Math.max(index + 1, 0); i < chart.shapes.length; i++) {
-      const c = chart.shapes[i].chord;
-      if (c && chart.shapes[i].start > time) return c;
-    }
-    return null;
-  }, [chart.shapes, index, time]);
-  const position = gridPosition(chart.bars, time);
 
   const seek = useCallback((t: number) => player.current?.seekTo(t), []);
   const set = (patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const sheetName = sheetChord ? formatChord(sheetChord, { key: chart.shapeKey }) : '';
 
-  const meta = [
-    chart.soundingKey && `Key ${formatKey(chart.soundingKey)}`,
-    song.displayBpm > 0 && `${Math.round(song.displayBpm)} BPM`,
-    song.meter,
-  ].filter(Boolean);
+  const meta = [song.artist, chart.soundingKey && formatKey(chart.soundingKey), song.displayBpm > 0 && `${Math.round(song.displayBpm)} BPM`]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Pressable hitSlop={12} onPress={() => router.back()} style={styles.back}>
-          <Ionicons name="chevron-down" size={26} color={colors.text} />
+        <Pressable hitSlop={8} onPress={() => router.back()} style={styles.headerBtn} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
         <View style={styles.titleBox}>
           <Text style={styles.title} numberOfLines={1}>
             {song.title}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1}>
-            {song.artist} · {meta.join(' · ')}
+            {meta}
           </Text>
         </View>
-        <Pressable hitSlop={12} onPress={() => setPlaying((p) => !p)} style={styles.play}>
-          <Ionicons name={playing ? 'pause' : 'play'} size={22} color={colors.accentText} />
+        <Pressable hitSlop={8} style={styles.headerBtn} accessibilityLabel="Save song">
+          <Ionicons name="heart-outline" size={23} color={colors.text} />
+        </Pressable>
+        <Pressable hitSlop={8} style={styles.headerBtn} accessibilityLabel="More">
+          <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
         </Pressable>
       </View>
 
-      <View style={styles.playerBox}>
-        <View style={[styles.player, { width: playerWidth, height: (playerWidth * 9) / 16 }]}>
-          <YouTubePlayer
-            ref={player}
-            videoId={song.youtubeId}
-            height={(playerWidth * 9) / 16}
-            playing={playing}
-            rate={rate}
-            onPlayingChange={setPlaying}
+      <View style={styles.toolbar}>
+        <Toolbar
+          level={settings.level}
+          capo={chart.capo}
+          transpose={settings.transpose}
+          meter={song.meter}
+          view={view}
+          keyOpen={keyOpen}
+          onLevel={() => set({ level: NEXT_LEVEL[settings.level], capo: null })}
+          onCapo={() => set({ capo: chart.capo > 0 ? 0 : chart.suggestedCapo || 2 })}
+          onKey={() => setKeyOpen((o) => !o)}
+          onView={setView}
+        />
+        {keyOpen && <KeyStepper value={settings.transpose} onChange={(transpose) => set({ transpose, capo: null })} />}
+      </View>
+
+      {view === 'lane' ? (
+        <ScrollView style={styles.middle} contentContainerStyle={styles.middleContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.pad}>
+            <Track
+              events={chart.shapes}
+              activeIndex={index}
+              shapeKey={chart.shapeKey}
+              beats={song.beats}
+              downbeats={song.downbeats}
+              wave={song.wave}
+              waveRate={song.waveRate}
+              time={time}
+              onSeek={seek}
+            />
+          </View>
+          <ChordCards
+            palette={chart.palette}
+            current={current}
+            shapeKey={chart.shapeKey}
+            picks={picks}
+            positions={positions}
+            onPositions={setPositions}
+            onOpen={setSheetChord}
           />
-        </View>
-      </View>
-
-      <View style={styles.body}>
-        <NowNext current={current} next={next} shapeKey={chart.shapeKey} />
-        {view === 'lane' ? (
-          <>
-            <ChordLane events={chart.shapes} time={time} activeIndex={index} shapeKey={chart.shapeKey} />
-            <View style={styles.flex} />
-          </>
-        ) : (
-          <BeatGrid bars={chart.bars} position={position} shapeKey={chart.shapeKey} onSeek={seek} />
-        )}
-      </View>
-
-      {view === 'lane' && (
-        <View style={styles.strip}>
-          <DiagramStrip palette={chart.palette} current={current} shapeKey={chart.shapeKey} />
+        </ScrollView>
+      ) : (
+        <View style={styles.middle}>
+          <View style={[styles.pad, styles.flex]}>
+            <BeatGrid bars={chart.bars} position={gridPosition(chart.bars, time)} shapeKey={chart.shapeKey} onSeek={seek} />
+          </View>
+          <View style={styles.gridCards}>
+            <ChordCards
+              palette={chart.palette}
+              current={current}
+              shapeKey={chart.shapeKey}
+              picks={picks}
+              positions={false}
+              onPositions={setPositions}
+              onOpen={setSheetChord}
+              size={56}
+              compact
+            />
+          </View>
         </View>
       )}
 
-      <View style={styles.controls}>
-        <Controls
-          level={settings.level}
-          onLevel={(level: Difficulty) => set({ level, capo: null })}
-          transpose={settings.transpose}
-          onTranspose={(transpose) => set({ transpose, capo: null })}
-          capo={chart.capo}
-          suggestedCapo={chart.suggestedCapo}
-          onCapo={(capo) => set({ capo })}
-          rate={rate}
-          onRate={setRate}
-          view={view}
-          onView={setView}
-        />
-      </View>
+      <PlayerPanel
+        ref={player}
+        videoId={song.youtubeId}
+        duration={song.duration}
+        time={time}
+        playing={playing}
+        rate={rate}
+        muted={muted}
+        onPlaying={setPlaying}
+        onRate={setRate}
+        onMuted={setMuted}
+        onSeek={seek}
+      />
+
+      <PositionsSheet
+        chord={sheetChord}
+        shapeKey={chart.shapeKey}
+        pick={picks[sheetName] ?? 0}
+        onPick={(i) => setPicks((p) => ({ ...p, [sheetName]: i }))}
+        onClose={() => setSheetChord(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -153,17 +184,16 @@ function gridPosition(bars: BeatCell[][], t: number): [number, number] | null {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  missing: { color: colors.textMuted, textAlign: 'center', marginTop: space(20) },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), paddingVertical: space(2), gap: space(3) },
-  back: { width: 32, alignItems: 'center' },
-  titleBox: { flex: 1 },
-  title: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 1 },
-  play: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  playerBox: { alignItems: 'center', paddingHorizontal: space(4) },
-  player: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000' },
-  body: { flex: 1, paddingHorizontal: space(4), paddingTop: space(3), gap: space(3) },
+  missing: { color: colors.textMuted, textAlign: 'center', marginTop: 80, fontFamily: fonts.medium },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 6 },
+  headerBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  titleBox: { flex: 1, minWidth: 0, paddingHorizontal: 2 },
+  title: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
+  subtitle: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.medium, marginTop: 1 },
+  toolbar: { paddingHorizontal: 16, gap: 8 },
+  middle: { flex: 1, marginTop: 10 },
+  middleContent: { gap: 14, paddingBottom: 12 },
+  pad: { paddingHorizontal: 16 },
   flex: { flex: 1 },
-  strip: { paddingBottom: space(3) },
-  controls: { paddingHorizontal: space(4), paddingBottom: space(2) },
+  gridCards: { paddingVertical: 10 },
 });

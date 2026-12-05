@@ -8,7 +8,7 @@ import type { YouTubePlayerHandle, YouTubePlayerProps } from './types';
  * Rules we respect (YouTube API ToS): never covered, at least 200x200, no background play.
  */
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
-  { videoId, height, playing, rate, onReady, onPlayingChange },
+  { videoId, height, playing, rate, muted, onReady, onPlayingChange },
   ref,
 ) {
   const inner = useRef<YoutubeIframeRef>(null);
@@ -25,6 +25,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       height={height}
       play={playing}
       playbackRate={rate}
+      mute={muted}
       onReady={onReady}
       initialPlayerParams={{ modestbranding: true, rel: false }}
       onChangeState={(state: string) => {

@@ -8,6 +8,7 @@ export interface YouTubePlayerProps {
   height: number;
   playing: boolean;
   rate: number;
+  muted?: boolean;
   onReady?: () => void;
   /** Fired when the user starts or stops playback from the player itself. */
   onPlayingChange?: (playing: boolean) => void;

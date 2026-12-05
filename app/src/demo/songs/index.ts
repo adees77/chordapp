@@ -20,6 +20,7 @@ interface RawSong {
   beats: number[];
   downbeats: number[];
   chords: (number | string)[][];
+  wave?: { rate: number; values: number[] };
 }
 
 export interface Song {
@@ -38,6 +39,9 @@ export interface Song {
   beats: number[];
   downbeats: number[];
   timeline: ChordEvent[];
+  /** Loudness envelope, 0..99 at waveRate points per second. */
+  wave: number[];
+  waveRate: number;
 }
 
 function load(raw: RawSong): Song {
@@ -57,6 +61,8 @@ function load(raw: RawSong): Song {
     key: tonic && raw.key ? { tonic: noteToPc(tonic), mode: raw.key.mode === 'minor' ? 'minor' : 'major' } : null,
     beats: raw.beats,
     downbeats: raw.downbeats,
+    wave: raw.wave?.values ?? [],
+    waveRate: raw.wave?.rate ?? 10,
     timeline: raw.chords.map(([start, end, label]) => ({
       start: start as number,
       end: end as number,

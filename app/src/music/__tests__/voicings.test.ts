@@ -1,5 +1,7 @@
 import { type Quality, QUALITY_INTERVALS, guitarVoicings, parseChord, requiredTones, voicingPitchClasses } from '..';
 
+import { suggestFingers } from '../voicings';
+
 const SHAPED: Quality[] = ['maj', 'min', '7', 'maj7', 'min7', 'sus2', 'sus4', 'dim', 'm7b5', 'aug'];
 
 describe('guitar voicings', () => {
@@ -38,5 +40,16 @@ describe('guitar voicings', () => {
 
   test('extended chords fall back to a playable shape', () => {
     expect(guitarVoicings(parseChord('G13')!)[0].frets).toEqual([3, 2, 0, 0, 0, 1]); // G7
+  });
+});
+
+describe('suggestFingers', () => {
+  it('numbers open shapes from the lowest fret', () => {
+    expect(suggestFingers({ frets: [null, 3, 2, 0, 1, 0], baseFret: 1 })).toEqual([null, 3, 2, null, 1, null]); // C
+    expect(suggestFingers({ frets: [3, 2, 0, 0, 0, 3], baseFret: 1 })).toEqual([2, 1, null, null, null, 3]); // G
+  });
+  it('gives a barre the index finger', () => {
+    const f = suggestFingers({ frets: [1, 3, 3, 2, 1, 1], baseFret: 1, barre: { fret: 1, from: 0, to: 5 } }); // F
+    expect(f).toEqual([1, 3, 4, 2, 1, 1]);
   });
 });

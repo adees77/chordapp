@@ -81,3 +81,19 @@ def sync_to_beats(feat: Features, beat_times: np.ndarray) -> tuple[np.ndarray, n
     times = librosa.frames_to_time(bounds, sr=feat.sr, hop_length=feat.hop)
     times[-1] = feat.duration
     return times, treble, bass, energy
+
+
+WAVE_RATE = 10  # envelope points per second
+
+
+def waveform(y: np.ndarray, rate: int = WAVE_RATE) -> list[int]:
+    """Loudness envelope for drawing the track: 0..99 per 1/rate seconds."""
+    hop = SR // rate
+    n = len(y) // hop
+    if n == 0:
+        return []
+    frames = y[: n * hop].reshape(n, hop)
+    rms = np.sqrt((frames.astype(np.float64) ** 2).mean(axis=1))
+    ref = np.percentile(rms, 98) or 1.0
+    # sqrt keeps quiet passages visible next to loud choruses
+    return [int(v) for v in np.clip(np.sqrt(rms / ref) * 99, 0, 99).round()]

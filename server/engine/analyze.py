@@ -7,7 +7,7 @@ import numpy as np
 from . import crema_backend
 from . import postprocess as pp
 from .beats import track_beats
-from .features import compute_features, load_audio, sync_to_beats
+from .features import WAVE_RATE, compute_features, load_audio, sync_to_beats, waveform
 from .recognize import chord_scores, decode
 from .theory import NOTE_NAMES, build_vocabulary
 
@@ -65,6 +65,7 @@ def analyze_file(path: str, backend: str = "auto") -> dict:
         "downbeats": [round(float(b), 3) for b in grid.downbeats],
         "chords": [_segment_json(s) for s in segs],
         "loop": loop,
+        "wave": {"rate": WAVE_RATE, "values": waveform(y)},
         "engine": f"{'crema-0.2' if use_crema else ENGINE_VERSION}+{grid.backend}",
     }
 
