@@ -71,7 +71,7 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (backend v1, faster analysis)
+Last updated: 2026-12-05 (chord strip follows playback)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -85,6 +85,8 @@ Done:
 - Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
   (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
   "Analyzing… N%" screen that opens the song when ready. Tests: 23 server (incl. DB) + 60 app.
+- Song screen chord strip: cards follow playback in playing order, current chord centred
+  with a progress bar, past dimmed; tap a card to jump there; manual scroll pauses following 2.5 s.
 - Speed: link to chords ~16 s locally (was ~50 s): warm CREMA process, no unused chroma,
   parallel stages, 50 kbps audio. Numbers and options in docs/BACKEND.md "Speed".
 
@@ -99,7 +101,8 @@ Not done yet / known gaps:
 
 ## Next
 
-1. Owner checks the song screen on the iPhone; fix what they report.
+1. Owner checks the song screen on the iPhone; fix what they report. Owner found Capo/Key
+   controls unclear: explain or redesign them next.
 2. Go live: owner creates the Supabase project (enable anonymous sign-ins) and picks a worker
    host + residential proxies; then `supabase db push`, app env vars, deploy worker
    (docs/BACKEND.md "Going live"). Then YouTube search + chart preloading.

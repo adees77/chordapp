@@ -52,3 +52,8 @@ function fakeNow(playing: boolean, rate: number): number {
   fake = { t, at: now, running: playing };
   return t;
 }
+
+/** Dev-only: moves the `?clock=1` wall clock when the user seeks (no-op otherwise). */
+export function seekFakeClock(t: number): void {
+  if (FAKE_CLOCK) fake = { ...fake, t, at: Date.now() };
+}

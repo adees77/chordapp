@@ -9,6 +9,7 @@ import { isVideoId } from '@/api/youtube';
 import type { YouTubePlayerHandle } from '@/components/player/types';
 import { BeatGrid } from '@/components/song/BeatGrid';
 import { ChordCards } from '@/components/song/ChordCards';
+import { ChordStrip } from '@/components/song/ChordStrip';
 import { PlayerPanel } from '@/components/song/PlayerPanel';
 import { PositionsSheet } from '@/components/song/PositionsSheet';
 import { RemoteStatus } from '@/components/song/RemoteStatus';
@@ -17,7 +18,7 @@ import { Track } from '@/components/song/Track';
 import { type Song, getSong } from '@/demo/songs';
 import { type Chord, type Difficulty, formatChord, formatKey } from '@/music';
 import { type BeatCell, type ChartSettings, eventIndexAt, useChart } from '@/song/useChart';
-import { usePlaybackTime } from '@/song/usePlaybackTime';
+import { seekFakeClock, usePlaybackTime } from '@/song/usePlaybackTime';
 import { colors, fonts } from '@/theme';
 
 const NEXT_LEVEL: Record<Difficulty, Difficulty> = { easy: 'medium', medium: 'hard', hard: 'easy' };
@@ -59,7 +60,10 @@ function SongView({ song }: { song: Song }) {
   const index = eventIndexAt(chart.shapes, time);
   const current = index >= 0 ? chart.shapes[index].chord : null;
 
-  const seek = useCallback((t: number) => player.current?.seekTo(t), []);
+  const seek = useCallback((t: number) => {
+    player.current?.seekTo(t);
+    seekFakeClock(t);
+  }, []);
   const set = (patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const sheetName = sheetChord ? formatChord(sheetChord, { key: chart.shapeKey }) : '';
 
@@ -120,14 +124,15 @@ function SongView({ song }: { song: Song }) {
               onSeek={seek}
             />
           </View>
-          <ChordCards
-            palette={chart.palette}
-            current={current}
+          <ChordStrip
+            events={chart.shapes}
+            time={time}
             shapeKey={chart.shapeKey}
             picks={picks}
             positions={positions}
             onPositions={setPositions}
             onOpen={setSheetChord}
+            onSeek={seek}
           />
         </ScrollView>
       ) : (
