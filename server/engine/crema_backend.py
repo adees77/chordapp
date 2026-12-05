@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -61,15 +62,59 @@ def parse_harte(label: str) -> ChordLabel | None:
     return ChordLabel(root, quality, bass if bass != root else None)
 
 
-def run(path: str) -> list[dict]:
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "crema.json"
-        subprocess.run(
-            [str(CREMA_PYTHON), str(SERVER_DIR / "engine" / "crema_runner.py"), path, str(out)],
-            check=True,
-            capture_output=True,
+class CremaServer:
+    """A long-lived CREMA process (crema_runner.py --serve): the model loads once."""
+
+    def __init__(self):
+        self.proc = subprocess.Popen(
+            [str(CREMA_PYTHON), str(SERVER_DIR / "engine" / "crema_runner.py"), "--serve"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
         )
-        return json.loads(out.read_text())
+        self.lock = threading.Lock()
+        if not json.loads(self._readline()).get("ready"):
+            raise RuntimeError("CREMA server did not start")
+
+    def _readline(self) -> str:
+        line = self.proc.stdout.readline()
+        if not line:
+            raise RuntimeError(f"CREMA server exited (code {self.proc.poll()})")
+        return line
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def run(self, path: str) -> list[dict]:
+        with self.lock, tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "crema.json"
+            self.proc.stdin.write(json.dumps({"path": str(path), "out": str(out)}) + "\n")
+            self.proc.stdin.flush()
+            reply = json.loads(self._readline())
+            if not reply.get("ok"):
+                raise RuntimeError(f"CREMA failed: {reply.get('error')}")
+            return json.loads(out.read_text())
+
+
+_server: CremaServer | None = None
+_server_lock = threading.Lock()
+
+
+def server() -> CremaServer:
+    """The shared CREMA process, started on first use and restarted if it died."""
+    global _server
+    with _server_lock:
+        if _server is None or not _server.alive():
+            _server = CremaServer()
+        return _server
+
+
+def run(path: str) -> list[dict]:
+    srv = server()
+    try:
+        return srv.run(path)
+    except RuntimeError:
+        if srv.alive():
+            raise
+        return server().run(path)  # the process crashed: one retry in a fresh one
 
 
 def beat_labels(events: list[dict], bounds: np.ndarray) -> tuple[list[ChordLabel | None], np.ndarray]:

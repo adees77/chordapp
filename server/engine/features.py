@@ -56,6 +56,18 @@ def compute_features(y: np.ndarray) -> Features:
     )
 
 
+def light_features(y: np.ndarray) -> Features:
+    """Frame grid, duration and tuning only, for when CREMA recognises the chords.
+
+    Skips HPSS and the chroma CQTs (the slowest part of the native pipeline): CREMA does
+    its own feature extraction, so the chroma would be computed and thrown away.
+    """
+    n = 1 + len(y) // HOP
+    tuning = float(librosa.estimate_tuning(y=y, sr=SR))
+    zeros = np.zeros((12, n), dtype=np.float32)
+    return Features(sr=SR, hop=HOP, duration=len(y) / SR, tuning=tuning, treble=zeros, bass=zeros, energy=np.zeros(n))
+
+
 def _normalise(chroma: np.ndarray) -> np.ndarray:
     # Square-root compression keeps quiet chord tones visible next to a loud melody
     # note. Stronger (log) compression also lifts vocal and noise energy and made

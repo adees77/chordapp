@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 from . import crema_backend
 from . import postprocess as pp
-from .beats import track_beats
-from .features import WAVE_RATE, compute_features, load_audio, sync_to_beats, waveform
+from .beats import track_beats, warm_beats
+from .features import SR, WAVE_RATE, compute_features, light_features, load_audio, sync_to_beats, waveform
 from .recognize import chord_scores, decode
 from .theory import NOTE_NAMES, build_vocabulary
 
@@ -27,14 +29,26 @@ def _recognise(feat, beats: np.ndarray, crema_events: list[dict] | None) -> tupl
     return pp.to_segments(times, labels, beat_chords.confidence), bass
 
 
+def warm_up() -> None:
+    """Load the models now (a long-running worker calls this at start) instead of on the first song."""
+    if crema_backend.available():
+        crema_backend.server()
+    warm_beats()
+
+
 def analyze_file(path: str, backend: str = "auto") -> dict:
     """backend: "native" (our recogniser), "crema" (neural, needs .venv-crema) or "auto"."""
     use_crema = backend == "crema" or (backend == "auto" and crema_backend.available())
-    crema_events = crema_backend.run(path) if use_crema else None
-
     y = load_audio(path)
-    feat = compute_features(y)
-    grid = track_beats(path, y, feat.sr)
+
+    # CREMA (a subprocess), Beat This! (PyTorch) and the features release the GIL for most
+    # of their work, so running them side by side takes about as long as the slowest one.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        crema_job = pool.submit(crema_backend.run, path) if use_crema else None
+        beats_job = pool.submit(track_beats, path, y, SR)
+        feat = light_features(y) if use_crema else compute_features(y)
+        grid = beats_job.result()
+        crema_events = crema_job.result() if crema_job else None
     segs, bass = _recognise(feat, grid.beats, crema_events)
 
     if grid.backend == "librosa":

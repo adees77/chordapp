@@ -61,7 +61,7 @@ function Progress({ label, progress }: { label: string; progress: number }) {
       <View style={styles.track}>
         <Animated.View style={[styles.fill, { width: width.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
       </View>
-      <Text style={styles.text}>{label}. A new song takes about a minute, then it opens instantly for everyone.</Text>
+      <Text style={styles.text}>{label}. A new song takes a few seconds, then it opens instantly for everyone.</Text>
     </>
   );
 }

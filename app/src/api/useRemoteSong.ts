@@ -11,7 +11,7 @@ export type RemoteSongState =
   | { kind: 'limit'; limit: number; resetsAt: string }
   | { kind: 'error'; message: string };
 
-const POLL_MS = 1500;
+const POLL_MS = 1000;
 
 /** Requests the analysis of a YouTube video and follows the job until the chords are ready. */
 export function useRemoteSong(videoId: string): { state: RemoteSongState; retry: () => void } {

@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import librosa
+import os
+
 import numpy as np
 
 
@@ -31,14 +33,26 @@ def track_beats(path: str, y: np.ndarray, sr: int) -> BeatGrid:
 _F2B = None
 
 
-def _beat_this(y: np.ndarray, sr: int) -> BeatGrid:
+def _model():
     global _F2B
     from beat_this.inference import Audio2Beats  # noqa: PLC0415  (optional dependency)
 
     if _F2B is None:
-        _F2B = Audio2Beats(checkpoint_path="final0", device="cpu", dbn=False)
+        _F2B = Audio2Beats(checkpoint_path=os.environ.get("BEAT_MODEL", "final0"), device="cpu", dbn=False)
+    return _F2B
+
+
+def warm_beats() -> None:
+    """Load Beat This! and run it once on silence, so the first real song is not slower."""
+    try:
+        _model()(np.zeros(22050 * 5, dtype=np.float32), 22050)
+    except ImportError:
+        pass
+
+
+def _beat_this(y: np.ndarray, sr: int) -> BeatGrid:
     # Pass the decoded signal: Beat This! cannot read compressed formats like m4a.
-    beats, downbeats = _F2B(y.astype(np.float32), sr)
+    beats, downbeats = _model()(y.astype(np.float32), sr)
     beats = np.asarray(beats, dtype=float)
     downbeats = np.asarray(downbeats, dtype=float)
     return BeatGrid(beats, downbeats, _bpm(beats), _beats_per_bar(beats, downbeats), "beat_this")

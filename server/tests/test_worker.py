@@ -26,16 +26,15 @@ class FakeFetcher:
         self.error = error
         self.downloaded: list[Path] = []
 
-    def info(self, video_id):
+    def fetch(self, video_id, out_dir, on_progress=None):
         if self.error:
             raise self.error
-        return self._info
-
-    def download(self, video_id, out_dir):
+        if on_progress:
+            on_progress(0.5)
         path = out_dir / "audio.m4a"
         path.write_bytes(b"fake")
         self.downloaded.append(path)
-        return path
+        return self._info, path
 
 
 JOB = {"id": "j1", "video_id": "abcdefghijk", "attempts": 1}
@@ -95,3 +94,5 @@ def test_song_meta():
     assert (m.title, m.artist) == ("Perfect", "Ed Sheeran")
     m = song_meta({"id": "x" * 11, "title": "Wonderwall", "uploader": "OasisVEVO"})
     assert (m.title, m.artist) == ("Wonderwall", "Oasis")
+    m = song_meta({"id": "x" * 11, "title": "Ed_Sheeran – Perfect ( Lyrics )", "channel": "Some Lyrics Channel"})
+    assert (m.title, m.artist) == ("Perfect", "Ed Sheeran")

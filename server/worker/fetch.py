@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,7 +49,7 @@ def classify(message: str) -> Exception:
     return TransientError(message.strip()[:300])
 
 
-_SUFFIXES = re.compile(r"\s*[\(\[](official|lyric|lyrics|audio|video|music video|hd|4k|visualizer|official music video|official video|official audio)[^\)\]]*[\)\]]", re.I)
+_SUFFIXES = re.compile(r"\s*[\(\[]\s*(official|lyric|lyrics|lyric video|audio|video|music video|hd|4k|visualizer|official music video|official video|official audio)[^\)\]]*[\)\]]", re.I)
 
 
 def song_meta(info: dict) -> SongMeta:
@@ -59,8 +60,10 @@ def song_meta(info: dict) -> SongMeta:
     raw = (info.get("title") or "").strip()
     if not title:
         clean = _SUFFIXES.sub("", raw).strip()
-        if " - " in clean and not artist:
-            artist, title = (s.strip() for s in clean.split(" - ", 1))
+        parts = re.split(r"\s+[-–—]\s+", clean, maxsplit=1)
+        if len(parts) == 2 and not artist:
+            artist, title = (s.strip() for s in parts)
+            artist = artist.replace("_", " ")
         else:
             title = clean or raw or None
     if not artist:
@@ -70,6 +73,12 @@ def song_meta(info: dict) -> SongMeta:
     if artist and "," in artist and info.get("artists"):
         artist = info["artists"][0]
     return SongMeta(title=title, artist=artist, duration=info.get("duration"), thumb_url=f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg")
+
+
+# Smallest audio first: Opus ~50 kbps (format 249) is 3x smaller than the default ~130 kbps
+# and gave the same chord accuracy on the real-song set (docs/CHORD_ENGINE.md). Smaller
+# files download faster and cost less through per-GB residential proxies.
+AUDIO_FORMAT = "249/250/bestaudio[abr<=96]/bestaudio/best"
 
 
 class YtDlpFetcher:
@@ -85,31 +94,37 @@ class YtDlpFetcher:
         opts.update(extra)
         return opts
 
-    def info(self, video_id: str) -> dict:
+    def fetch(self, video_id: str, out_dir: Path, on_progress=None) -> tuple[dict, Path]:
+        """Metadata check and audio download in one yt-dlp session (one page fetch, not two).
+
+        on_progress(fraction) is called during the download, at most twice a second.
+        """
         import yt_dlp  # noqa: PLC0415
 
-        try:
-            with yt_dlp.YoutubeDL(self._opts(skip_download=True)) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-        except yt_dlp.utils.DownloadError as e:
-            raise classify(str(e)) from e
-        if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
-            raise PermanentError("Live streams and premieres can't be analysed.")
-        duration = info.get("duration") or 0
-        if duration > self.max_duration:
-            raise PermanentError(f"This video is too long (the limit is {int(self.max_duration // 60)} minutes).")
-        return info
+        last = [0.0]
 
-    def download(self, video_id: str, out_dir: Path) -> Path:
-        import yt_dlp  # noqa: PLC0415
+        def hook(d: dict) -> None:
+            total = d.get("total_bytes") or d.get("total_bytes_estimate")
+            if on_progress and d.get("status") == "downloading" and total and time.monotonic() - last[0] > 0.5:
+                last[0] = time.monotonic()
+                on_progress(min(d.get("downloaded_bytes", 0) / total, 1.0))
 
-        opts = self._opts(format="bestaudio/best", outtmpl=str(out_dir / "audio.%(ext)s"))
+        opts = self._opts(format=AUDIO_FORMAT, outtmpl=str(out_dir / "audio.%(ext)s"), progress_hooks=[hook])
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([f"https://www.youtube.com/watch?v={video_id}"])
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+                self.check(info)
+                ydl.process_ie_result(info, download=True)
         except yt_dlp.utils.DownloadError as e:
             raise classify(str(e)) from e
         files = [p for p in out_dir.glob("audio.*") if not p.name.endswith(".part")]
         if not files:
             raise TransientError("download produced no file")
-        return files[0]
+        return info, files[0]
+
+    def check(self, info: dict) -> None:
+        if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
+            raise PermanentError("Live streams and premieres can't be analysed.")
+        duration = info.get("duration") or 0
+        if duration > self.max_duration:
+            raise PermanentError(f"This video is too long (the limit is {int(self.max_duration // 60)} minutes).")

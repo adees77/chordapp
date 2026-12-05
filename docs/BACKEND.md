@@ -27,6 +27,30 @@ app ──(anonymous Supabase session)──► request_analysis(video_id)   [Po
   transaction, no extra service to deploy. Edge Functions come with search and the
   RevenueCat webhook.
 
+## Speed
+
+One new song, measured on the owner's Mac (4 cores, ~3 Mbit/s internet), 2026-12-05:
+
+| | before | now |
+|---|---|---|
+| fetch (yt-dlp) | 15 s (two page fetches, ~4.7 MB) | 7–8 s (one fetch, ~1.6 MB) |
+| analysis | 36 s | 6 s |
+| link → chords on screen | ~50 s | ~16 s |
+
+What changed:
+- CREMA runs in a persistent process (`crema_runner.py --serve`). Loading TensorFlow and the
+  model took ~10 s per song; the prediction itself takes ~1 s.
+- With CREMA, HPSS and the chroma CQTs are skipped (`features.light_features`): they took
+  ~10 s and their result was not used. Output is identical (checked on the real-song set).
+- CREMA, Beat This! and the features run in parallel threads; the slowest is Beat This! (~5 s).
+- The worker loads all models at start (`engine.analyze.warm_up`, ~10 s), not on the first song.
+- yt-dlp takes Opus ~50 kbps audio (format 249): 3x smaller, same accuracy on the real-song
+  set (90 % vs 91 % coverage). Less proxy traffic too. Needs `yt-dlp-ejs` + deno.
+- Worker polls the queue every 1 s, the app polls the job every 1 s.
+
+Further options, not taken: Beat This! `small0` (`BEAT_MODEL=small0`) saves ~1.5 s but moves
+4–13 % of the bar lines; a GPU host would make beats and CREMA well under a second.
+
 ## Run locally
 
 Needs Docker (on this Mac: `colima start`) and the Supabase CLI.
