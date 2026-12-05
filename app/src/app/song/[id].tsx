@@ -4,11 +4,14 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useRemoteSong } from '@/api/useRemoteSong';
+import { isVideoId } from '@/api/youtube';
 import type { YouTubePlayerHandle } from '@/components/player/types';
 import { BeatGrid } from '@/components/song/BeatGrid';
 import { ChordCards } from '@/components/song/ChordCards';
 import { PlayerPanel } from '@/components/song/PlayerPanel';
 import { PositionsSheet } from '@/components/song/PositionsSheet';
+import { RemoteStatus } from '@/components/song/RemoteStatus';
 import { KeyStepper, Toolbar, type ViewMode } from '@/components/song/Toolbar';
 import { Track } from '@/components/song/Track';
 import { type Song, getSong } from '@/demo/songs';
@@ -22,6 +25,7 @@ const NEXT_LEVEL: Record<Difficulty, Difficulty> = { easy: 'medium', medium: 'ha
 export default function SongScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const song = getSong(id ?? '');
+  if (!song && id && isVideoId(id)) return <RemoteSongScreen videoId={id} />;
   if (!song) {
     return (
       <SafeAreaView style={styles.root}>
@@ -30,6 +34,12 @@ export default function SongScreen() {
     );
   }
   return <SongView song={song} />;
+}
+
+function RemoteSongScreen({ videoId }: { videoId: string }) {
+  const { state, retry } = useRemoteSong(videoId);
+  if (state.kind === 'ready') return <SongView song={state.song} />;
+  return <RemoteStatus videoId={videoId} state={state} onRetry={retry} />;
 }
 
 function SongView({ song }: { song: Song }) {

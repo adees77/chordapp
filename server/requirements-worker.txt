@@ -1,0 +1,3 @@
+# Worker on top of requirements.txt (+ requirements-beats.txt, + CREMA env).
+yt-dlp[default]
+requests

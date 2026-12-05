@@ -16,3 +16,14 @@ python3 -m venv .venv
 .venv/bin/python -m engine.evaluate                  # quality report on synthetic songs
 .venv/bin/python -m pytest -q tests                  # quality gates
 ```
+
+## Worker
+
+Takes analysis jobs from Supabase, fetches audio with yt-dlp, runs the engine, stores the
+result and deletes the audio. Setup, limits and deployment: `../docs/BACKEND.md`.
+
+```bash
+.venv/bin/pip install -r requirements-worker.txt
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... .venv/bin/python -m worker
+docker build -t chord-worker . && docker run --rm --env-file .env chord-worker
+```

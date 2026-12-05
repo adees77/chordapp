@@ -31,10 +31,13 @@ levels paid. Full product plan: `PLAN.md` (in Russian).
     ChordCards, PositionsSheet, PlayerPanel, BeatGrid)
   - `src/demo/songs/*.json`: 6 real songs analysed by the engine, bundled until the backend exists
   - `src/theme.ts`: design tokens (dark, amber accent `#FFB547`, font **Manrope**)
-- `server/`: Python chord engine (`python -m engine <file> --json`)
+- `supabase/`: local Supabase config + `migrations/` (schema, RLS, `request_analysis` and worker RPCs)
+- `app/src/api/`: Supabase client (anonymous session), link parsing, `useRemoteSong` (request + poll job)
+- `server/`: Python chord engine (`python -m engine <file> --json`) and `worker/` (`python -m worker`, Dockerfile)
   - CREMA (ISC licence) is the primary recogniser, run in `.venv-crema` (Python 3.10, TF);
     our native HPSS+chroma+HMM recogniser is the fallback. Beats: Beat This! (MIT).
   - Output: key, bpm, timeSignature, beats, downbeats, chords, loop, `wave` (loudness, 10/s)
+- `docs/BACKEND.md`: backend flow, limits, local run, going live.
 - `docs/CHORD_ENGINE.md`: pipeline, licences, quality numbers. `docs/MUSIC_THEORY.md`: theory rules.
 - `docs/design_mockups_gen.py`: generator of the design mockups.
 
@@ -45,6 +48,8 @@ cd app && npx expo start          # Expo Go on the phone
 cd app && npx expo start --web    # web preview (port 8090 in .claude/launch.json)
 cd app && npm test && npm run typecheck && npx expo lint
 cd server && .venv/bin/python -m pytest -q tests
+colima start && supabase start    # local backend (repo root); see docs/BACKEND.md
+cd server && .venv/bin/python -m worker   # needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
 ```
 
 Web preview: add `?clock=1` to a song URL to fake playback when the browser cannot play YouTube.
@@ -58,10 +63,14 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
   player at the bottom (canvas "Chord app: design concepts", v2 row:
   https://claude.ai/artifact/CtBF3J2mkZVJRNvTD5uMiy).
 - Working name in mockups: "Strumly" (not final).
+- Backend: Supabase. `/analyze` is a Postgres function (`request_analysis`), not an Edge Function.
+  Anonymous sign-in for everyone. Limit 3 new songs per ISO week (UTC), reopening is free,
+  failed analyses are refunded. One shared analysis per video. Worker is a Docker image
+  (host still to choose: Modal / Fly.io / VPS) that polls the jobs table.
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05
+Last updated: 2026-12-05 (backend v1)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -72,19 +81,25 @@ Done:
 - Song screen v2 in the app: waveform track with bars, beats and chord names; toolbar
   (level, capo, key, meter, track/grid); chord cards with finger numbers and a Positions sheet;
   player panel (video, seek, volume, -5/+5 s, speed). Verified in the web preview.
+- Backend v1, working locally end to end: Supabase schema + RLS + weekly limit, worker
+  (yt-dlp, engine, retries, progress, audio deleted), Browse "Paste a YouTube link" and an
+  "Analyzing… N%" screen that opens the song when ready. Tests: 23 server (incl. DB) + 60 app.
 
 Not done yet / known gaps:
 - Song screen not yet checked on the iPhone by the owner.
 - Header buttons Save and More do nothing. Ukulele only in mockups.
 - Other tabs (Listen, Saved, Chords dictionary, Tuner) are placeholders.
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
-- No backend: no pasting arbitrary links yet.
+- Backend runs only locally: no Supabase project or worker host yet (owner creates accounts).
+  Worker Docker image written but its build not yet verified.
+- No YouTube search, RevenueCat webhook, chart preloading, Realtime (app polls).
 
 ## Next
 
 1. Owner checks the song screen on the iPhone; fix what they report.
-2. Backend (PLAN.md stage 2): Supabase (DB, auth, limits), job queue, worker that downloads
-   audio (yt-dlp + proxies) and runs the engine in Docker; Browse "paste a link" flow.
+2. Go live: owner creates the Supabase project (enable anonymous sign-ins) and picks a worker
+   host + residential proxies; then `supabase db push`, app env vars, deploy worker
+   (docs/BACKEND.md "Going live"). Then YouTube search + chart preloading.
 3. Then: Chords dictionary, Saved/History, Tuner (dev build), paywall (RevenueCat).
 
 ## Rule: keep this file current
