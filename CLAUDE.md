@@ -66,12 +66,13 @@ Web preview: add `?clock=1` to a song URL to fake playback when the browser cann
 - Working name in mockups: "Strumly" (not final).
 - Backend: Supabase. `/analyze` is a Postgres function (`request_analysis`), not an Edge Function.
   Anonymous sign-in for everyone. Limit 3 new songs per ISO week (UTC), reopening is free,
-  failed analyses are refunded. One shared analysis per video. Worker is a Docker image
+  failed analyses are refunded. One shared analysis per video. The limit lives in
+  `settings.free_weekly_limit`; local dev has no limit (`supabase/seed.sql`). Worker is a Docker image
   (host still to choose: Modal / Fly.io / VPS) that polls the jobs table.
 
 ## Status (update after every change)
 
-Last updated: 2026-12-05 (chord strip follows playback)
+Last updated: 2026-12-05 (no song limit in local dev)
 
 Done:
 - Product plan (`PLAN.md`), engine and theory docs.
@@ -95,6 +96,8 @@ Not done yet / known gaps:
 - Header buttons Save and More do nothing. Ukulele only in mockups.
 - Other tabs (Listen, Saved, Chords dictionary, Tuner) are placeholders.
 - Tuner and microphone need a dev build (EAS); Expo Go can't run them.
+- Phone testing of pasted links: `app/.env` must use the Mac's LAN IP (not 127.0.0.1);
+  it changes when the Mac joins another network.
 - Backend runs only locally: no Supabase project or worker host yet (owner creates accounts).
   Worker Docker image written but its build not yet verified.
 - No YouTube search, RevenueCat webhook, chart preloading, Realtime (app polls).

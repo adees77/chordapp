@@ -46,7 +46,8 @@ def drain_queue():
         rpc(SERVICE_H, "fail_job", {"p_job_id": rows[0]["id"], "p_error": "test cleanup", "p_retry": False})
 
 
-def test_full_flow_cache_and_shared_job():
+def test_full_flow_cache_and_shared_job(weekly_limit):
+    weekly_limit(3)
     drain_queue()
     alice, bob = anon_user(), anon_user()
     v = vid()
@@ -71,7 +72,37 @@ def test_full_flow_cache_and_shared_job():
     assert rpc(anon_user(), "request_analysis", {"p_video_id": v}).json()["status"] == "ready"
 
 
-def test_weekly_limit_and_reopen_is_free():
+@pytest.fixture
+def weekly_limit():
+    """Sets settings.free_weekly_limit for one test and restores it afterwards."""
+    url = f"{URL}/rest/v1/settings?id=eq.true"
+    old = requests.get(url, headers=SERVICE_H, timeout=10).json()[0]["free_weekly_limit"]
+
+    def set_limit(value):
+        requests.patch(url, headers=SERVICE_H, json={"free_weekly_limit": value}, timeout=10).raise_for_status()
+
+    yield set_limit
+    set_limit(old)
+
+
+def test_no_limit_when_setting_is_null(weekly_limit):
+    weekly_limit(None)
+    user = anon_user()
+    for _ in range(5):
+        r = rpc(user, "request_analysis", {"p_video_id": vid()}).json()
+        assert r["status"] != "limit" and r["limit"] is None
+        drain_queue()  # stay under the 3-songs-in-progress guard
+
+
+def test_clients_cannot_read_or_change_settings():
+    user = anon_user()
+    assert requests.get(f"{URL}/rest/v1/settings", headers=user, timeout=10).json() == []
+    r = requests.patch(f"{URL}/rest/v1/settings?id=eq.true", headers=user, json={"free_weekly_limit": None}, timeout=10)
+    assert r.status_code in (401, 403) or r.text in ("", "[]")
+
+
+def test_weekly_limit_and_reopen_is_free(weekly_limit):
+    weekly_limit(3)
     user = anon_user()
     videos = [vid() for _ in range(3)]
     for v in videos:

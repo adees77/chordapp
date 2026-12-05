@@ -14,7 +14,8 @@ app ──(anonymous Supabase session)──► request_analysis(video_id)   [Po
 - **Schema and API:** `supabase/migrations/20261205000000_backend.sql`.
   Tables `songs`, `analyses`, `jobs`, `profiles`, `usage`, `chord_reports`, RLS on all of them.
   Clients only read; every write goes through security-definer functions.
-- **Limit:** 3 new songs per user per ISO week (Monday 00:00 UTC). Reopening a song you already
+- **Limit:** `settings.free_weekly_limit` (3 in production; `null` = no limit, which
+  `supabase/seed.sql` sets for local development) new songs per user per ISO week (Monday 00:00 UTC). Reopening a song you already
   opened is free. `profiles.is_premium` lifts the limit (set by the RevenueCat webhook later,
   never by the client). A song whose analysis fails for good is refunded.
 - **Shared cache:** one analysis per video for everyone. A second user asking for a video
@@ -72,6 +73,9 @@ Worker, from `server/` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` expor
 
 Tests: `.venv/bin/python -m pytest -q tests` (database tests run when the three
 `SUPABASE_*` variables are set; never against production).
+
+To test without the limit on a real project: `update profiles set is_premium = true where id = '<user id>'`
+(or set `free_weekly_limit` to null for everyone while there are no real users).
 
 ## Going live (owner's steps)
 
