@@ -22,6 +22,11 @@ export default function Browse() {
         ListHeaderComponent={
           <View>
             <Text style={styles.title}>Browse</Text>
+            <Pressable onPress={() => router.push('/youtube')} style={styles.yt} accessibilityRole="button">
+              <Ionicons name="logo-youtube" size={22} color={colors.accentText} />
+              <Text style={styles.ytText}>Search on YouTube</Text>
+            </Pressable>
+            <Text style={styles.or}>or paste a link</Text>
             <LinkBox />
             <Text style={styles.section}>Try these</Text>
           </View>
@@ -84,6 +89,17 @@ function LinkBox() {
 }
 
 const styles = StyleSheet.create({
+  yt: {
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space(2),
+  },
+  ytText: { color: colors.accentText, fontSize: 16, fontFamily: fonts.bold },
+  or: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold, textAlign: 'center', marginVertical: space(3) },
   root: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space(5), paddingBottom: space(10) },
   title: { color: colors.text, fontSize: 34, fontFamily: fonts.extrabold, marginTop: space(4), marginBottom: space(4) },
