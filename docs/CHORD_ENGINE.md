@@ -1,6 +1,12 @@
 # Chord engine: how we extract chords from audio
 
-This document fixes the methodology for the core feature. Code in `server/` (analysis) and `app/src/music/` (theory on the device) must follow it.
+This document fixes the methodology for the core feature. Code in `server/` (analysis, the reference
+implementation), the on-device engine (PLAN.md stage C) and `app/src/music/` (theory) must follow it.
+
+**Where things stand (2026-12-05):** the production engine is CREMA + Beat This! + our beat-level
+decoding (§9, §10), running in Python on a worker. The target is the same engine **on the phone**
+(§11), then our own model that beats CREMA (§6). §3 and §8 describe the first, native pipeline; it is
+kept as the fallback recogniser.
 
 ## 1. What the engine outputs
 
@@ -31,8 +37,13 @@ Code licence and **model weights licence are different things**. We only ship wh
 
 | Component | Use | Code | Weights | Decision |
 |---|---|---|---|---|
-| NNLS Chroma + Chordino (QMUL) | chroma + chord decoding | GPL-2.0+ | no NN weights | ✅ server-side only (we do not distribute it). Credit QMUL in the About screen, as the authors ask |
-| Beat This! (CPJKU, ISMIR 2024) | beats, downbeats, BPM | MIT | MIT | ✅ |
+| CREMA (McFee & Bello) | chord recognition | ISC | ISC (shipped in the package) | ✅ **primary chord model**, also on the phone |
+| Beat This! (CPJKU, ISMIR 2024) | beats, downbeats, BPM | MIT | MIT | ✅ also on the phone |
+| NNLS Chroma + Chordino (QMUL) | chroma + chord decoding | GPL-2.0+ | no NN weights | ⚠️ server-side only, never in the app (GPL). Not used now: our own Chordino-style recogniser replaced it |
+| ONNX Runtime | model runtime on the phone (candidate) | MIT | – | ✅ |
+| Basic Pitch (Spotify) | note transcription | Apache-2.0 | Apache-2.0 | ✅ candidate input feature for our own model |
+| Lakh MIDI Dataset | MIDI for synthetic training songs | – | CC BY 4.0 | ✅ check per-file provenance before use |
+| Free Music Archive (FMA) | real music for teacher–student training | – | per track | ✅ only CC BY / CC0 tracks; NC and ND tracks excluded |
 | librosa | audio I/O, HPSS, CQT | ISC | – | ✅ |
 | BTC-ISMIR19 | chord transformer | MIT | reported CC BY-NC-SA | ❌ weights. Architecture can be reused with **our own** weights |
 | madmom | chords/beats | BSD | CC BY-NC-SA | ❌ weights |
@@ -41,7 +52,7 @@ Code licence and **model weights licence are different things**. We only ship wh
 
 Sources: [BTC](https://github.com/jayg996/BTC-ISMIR19), [BTC weights note](https://huggingface.co/cstr/btc-chords-GGUF), [Beat This!](https://pypi.org/project/beat-this/), [NNLS Chroma](https://code.soundsoftware.ac.uk/projects/nnls-chroma), [Demucs weights question](https://huggingface.co/adefossez/HTDemucs/discussions/1).
 
-## 3. Pipeline v1 (MVP)
+## 3. Pipeline v1 (first version, now the fallback)
 
 ```
 audio (any source) ──► decode to mono 44.1 kHz (ffmpeg)
@@ -76,12 +87,25 @@ Why this stack:
 - Targets for v1: majmin ≥ 0.80 on pop/rock, ≥ 0.65 on hip-hop, segmentation ≥ 0.80.
 - Every engine change is checked against this set before release.
 
-## 6. Pipeline v2 (after launch): our own neural model
+## 6. Our own neural model (PLAN.md stage E)
 
-The best models today are transformer/conformer chord recognisers (BTC, ChordFormer). Their public weights are non-commercial, so we train our own:
-- **Data we are allowed to use:** synthetic songs rendered from MIDI with free soundfonts and real-instrument samples (this works in research: [Majchrzak & Mańdziuk 2025](https://arxiv.org/abs/2508.05878), [IDMT chord sequences](https://www.idmt.fraunhofer.de/en/publications/datasets/chords.html)), plus user corrections from the "Report wrong chord" button (anonymised labels, no stored audio).
-- **Architecture:** BTC-style bidirectional transformer on CQT, MIT code, our weights.
-- **Release rule:** ship only if it beats Chordino on the test set (section 5). Chordino stays as a fallback.
+The best published chord recognisers are transformer/conformer models (BTC, ChordFormer). Their public
+weights are non-commercial, so we train our own, written from the papers as our own code.
+
+- **Evaluation first:** 50–100 songs across genres with checked, time-aligned chords (internal only).
+  mir_eval root / majmin / sevenths / segmentation plus our Easy-level playability score.
+- **Training data we are allowed to use:**
+  - synthetic songs rendered from MIDI (Lakh MIDI, CC BY) with free soundfonts and real-instrument
+    samples: exact labels, unlimited volume (works in research: [Majchrzak & Mańdziuk 2025](https://arxiv.org/abs/2508.05878),
+    [IDMT chord sequences](https://www.idmt.fraunhofer.de/en/publications/datasets/chords.html));
+  - CC BY / CC0 recordings (Free Music Archive) labelled by CREMA (teacher–student; CREMA is ISC);
+  - user corrections from "Report wrong chord" (labels, and audio features rather than audio, with consent).
+  - Never: outputs of non-commercial models, non-commercial datasets for training.
+- **Architecture:** transformer/conformer on CQT (optionally Basic Pitch features), beat-synchronous,
+  heads for root / quality / bass, ≤ 10 M parameters so it runs on a phone.
+- **Compute:** rented GPU (RunPod / Lambda / Colab), about $100–500 for the whole cycle of experiments.
+- **Release rule:** ship only if it beats CREMA on the evaluation set and is not slower on the phone.
+  CREMA stays as the fallback.
 
 ## 7. Hard cases and how the app handles them
 
@@ -93,7 +117,7 @@ The best models today are transformer/conformer chord recognisers (BTC, ChordFor
 | Very dense jazz harmony | "Hard" shows what was found; Easy collapses to triads |
 | Live versions with tempo drift | Beats are tracked frame by frame, so the grid follows the drift |
 
-## 8. Status (v0.1, native recogniser)
+## 8. Status of the native recogniser (v0.1, now the fallback)
 
 Implemented in `server/engine/`: our own Chordino-style recogniser (HPSS → tuning-corrected
 bass/treble chroma → beat-synchronous medians → overtone-aware chord templates → HMM Viterbi),
@@ -153,7 +177,8 @@ Operational notes:
   virtualenv (`server/requirements-crema.txt`) and is called as a subprocess. Production: one Docker image
   with both environments.
 - ~20 s of CPU per song plus ~5 s TensorFlow start-up; acceptable with the per-song cache.
-- Downloading from YouTube worked from a residential IP; the server will need proxies (PLAN.md risk 1).
+- Downloading from YouTube works from a residential IP and is blocked from a datacenter one (Fly.io,
+  2026-12-05). Hence PLAN.md decision 2: the phone fetches the audio.
 
 ## 10. Beat-level decoding of CREMA (December 2026)
 
@@ -191,3 +216,27 @@ segmentation to the bar prior; its segmentation was already poor (0.49).
 worse chords; frame-level recurrence smoothing (Cho & Bello) on pitch features: −2 points majmin;
 half-beat grid: no gain. No free commercial-friendly chord API exists; the commercial ones
 (Chordify, Chord ai) have no public API.
+
+## 11. On-device engine (PLAN.md stage C)
+
+Same results as the Python engine, computed on the phone, offline.
+
+```
+audio (YouTube stream fetched by the phone / file / microphone)
+  ──► decode to mono PCM (AVFoundation / MediaCodec, Expo module)
+  ├─► log-mel (as Beat This!) ──► Beat This! (ONNX) ──► beats, downbeats, bpm, meter
+  └─► CQT (as CREMA) ──► CREMA (ONNX) ──► frame probabilities (chord_tag, chord_bass)
+          └─► TS port of crema_decode + key + loops + slash (§10) ──► same JSON as the server
+audio discarded; result cached on the device and sent to the shared cache
+```
+
+Rules:
+- **Parity before speed.** Exported models are checked against Python on 10 songs (probabilities within
+  1e-3); features against librosa; the TS decoding against `crema_decode.py` on identical probabilities
+  (exact match). These are golden tests in the app.
+- **Runtime:** ONNX Runtime Mobile first (one runtime for both models and both platforms); CoreML,
+  TFLite or ExecuTorch only if measurements demand it.
+- **Budget:** a 3-minute song in ≤ 10 s on the owner's iPhone; app download grows by ~20–60 MB (fp16).
+  If Beat This! `final0` is too slow, try `small0` or quantisation and measure the bar-line shift
+  (it moved 4–13 % of bar lines on the server, §Speed in docs/BACKEND.md).
+- The Python engine remains the reference, the evaluation harness and the training home.

@@ -1,6 +1,19 @@
 # Backend
 
-Paste a YouTube link in the app, get chords. Pieces:
+**Role is changing (PLAN.md §1–2, 2026-12-05).** Today the worker fetches YouTube audio and analyses it.
+Target: the phone fetches the audio and runs the models; the backend keeps the **shared cache** of
+analyses (one per video, instant for everyone after the first), the weekly limit, profiles, chord
+reports and later the subscription. The worker becomes a fallback (old phones, web, chart preloading)
+that analyses audio **uploaded by the phone** (stage B bridge), so it never talks to YouTube and needs
+no proxies. Changes still to make on the backend for that:
+- a function that accepts an analysis computed on the phone (format, duration and model-version
+  checks; later confirmation by a second device or a server re-check of popular songs) and counts
+  the song against the weekly limit;
+- Supabase Storage bucket for uploaded audio (deleted right after analysis) and a worker path that
+  reads from it instead of yt-dlp;
+- a remote-config switch that sends YouTube analysis to the server path if a store objects.
+
+How it works today: paste a YouTube link in the app, get chords. Pieces:
 
 ```
 app ──(anonymous Supabase session)──► request_analysis(video_id)   [Postgres function]
@@ -111,16 +124,18 @@ fly machine start <id> -a chordapp-worker            # after a crash loop the ma
   `/opt/uv-python` (`UV_PYTHON_INSTALL_DIR`), not in root's home.
 - Only one worker should poll the live project; stop the Mac worker (`pkill -f "m worker"`) while Fly runs.
 - **Status 2026-12-05:** deployed and working, but YouTube answers Fly's IP with "Sign in to confirm you're
-  not a bot". The machine is stopped (`fly machine stop`) and the Mac worker serves the app until
-  residential proxies are set (`fly secrets set YTDLP_PROXIES=...`, then `fly machine start`).
+  not a bot". The machine is stopped (`fly machine stop`) and the Mac worker serves the app until the
+  phone uploads the audio itself (PLAN.md stage B). Then: `fly machine start`, Mac worker off.
 
-## Still to do to be fully live
+## Still to do
 
-1. Residential proxies for the Fly worker (`YTDLP_PROXIES` as a Fly secret) if YouTube blocks Fly's IPs.
-2. EAS env vars for the app (URL + publishable key) when we make builds.
+1. Stage B bridge (PLAN.md): audio upload from the phone → Storage → Fly worker; then stop the Mac worker.
+   Residential proxies are **not** planned any more.
+2. EAS env vars for the app (URL + publishable key) for the development build (stage A).
+3. Accepting on-device analyses into the shared cache (stage C), see the top of this file.
 
 ## Not done yet
 
 - Supabase Realtime instead of polling (polling is fine at this scale).
-- YouTube search, RevenueCat webhook, chart preloading (PLAN.md stage 2).
+- YouTube search (the in-app YouTube browser replaces most of it), RevenueCat webhook, chart preloading (PLAN.md stages B, F, G).
 - Accounts beyond anonymous (anonymous users lose their history on reinstall).
